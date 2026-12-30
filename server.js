@@ -117,7 +117,7 @@ const routes = {
   },
   async '/api/char'(b) {
     const u = await auth(b);
-    if (b.char !== 'male' && b.char !== 'female') throw new Error('Character nai');
+    if (!['male', 'female', 'opurbo'].includes(b.char)) throw new Error('Character nai');
     u.data.char = b.char;
     return save(u);
   },
@@ -309,7 +309,19 @@ wss.on('connection', async (ws, req) => {
       const p = { ...players.get(id), x: clamp(m.x), z: clamp(m.z) };
       players.set(id, p);
       broadcast({ t: 'move', id, ...p }, ws);
-    } else if (m.t === 'hello') broadcast({ t: 'hello', id }, ws);
+    } else if (m.t === 'emote' && ['smile', 'laugh', 'wink', 'wave', 'cheer', 'dance', 'jump'].includes(m.e)) {
+      broadcast({ t: 'emote', id, e: m.e }, ws);
+    } else if (m.t === 'chat' && [0, 1, 2, 3, 4].includes(m.i)) {
+      broadcast({ t: 'chat', id, i: m.i }, ws); // shudhu ready message, tai spam/gali nai
+    } else if (m.t === 'look') {
+      queue(async () => {
+        const fresh = await find('id', id);
+        const p = players.get(id);
+        if (!fresh || !p) return;
+        ({ char: p.char, outfit: p.outfit } = fill(fresh.data));
+        broadcast({ t: 'move', id, ...p }, ws);
+      });
+    }
     else if (m.t === 'duo_invite') queue(() => duoInvite(id, String(m.to)));
     else if (m.t === 'duo_reply') queue(() => duoReply(id, String(m.from), m.ok === true));
     else if (m.t === 'duo_unlink') queue(() => duoUnlink(id));
