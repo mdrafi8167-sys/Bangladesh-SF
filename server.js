@@ -72,16 +72,22 @@ async function profile(u) {
   const friends = [];
   for (const id of u.data.friends) {
     const f = await find('id', id);
-    if (f) friends.push({ id, name: f.data.name, online: players.has(id) });
+    if (f) friends.push({ id, name: f.data.name, level: f.data.level, online: isOnline(id) });
   }
   const { name, level, coins, char, outfit, owned, daily } = fill(u.data);
-  return { id: u.id, name, level, coins, char, outfit, owned, dailyReady: daily !== today(), friends };
+  const partner = u.data.duo ? await find('id', u.data.duo) : null;
+  const duo = partner && { id: partner.id, name: partner.data.name, online: isOnline(partner.id) };
+  const inv = invites.get(u.id);
+  const sender = inv && inv.until > Date.now() ? await find('id', inv.from) : null;
+  const invite = sender && { from: sender.id, name: sender.data.name };
+  const wait = Math.max(0, Math.ceil(((u.data.cooldown || 0) - Date.now()) / 1000));
+  return { id: u.id, name, level, coins, char, outfit, owned, dailyReady: daily !== today(), friends, duo, invite, wait };
 }
-const SHOP = { classic: 0, red: 200, green: 200, white: 300, black: 400, jacket: 0 }; // outfit: dam
+const SHOP = { classic: 0, red: 200, green: 200, white: 300, black: 400, jacket: 0, dress: 0 }; // outfit: dam
 const today = () => new Date().toISOString().slice(0, 10);
 function fill(d) {
   d.char ||= 'male'; d.outfit ||= 'classic'; d.owned ||= ['classic'];
-  if (!d.owned.includes('jacket')) d.owned.push('jacket'); // free
+  for (const item of ['jacket', 'dress']) if (!d.owned.includes(item)) d.owned.push(item); // free
   return d;
 }
 async function auth(b) {
@@ -137,9 +143,19 @@ const routes = {
     u.data.coins += 100;
     return save(u);
   },
+  async '/api/duo'(b) {
+    const { id } = await auth(b);
+    seen.set(id, Date.now());
+    lastNote.delete(id);
+    if (b.action === 'invite') await queue(() => duoInvite(id, String(b.id)));
+    else if (b.action === 'reply') await queue(() => duoReply(id, String(b.id), b.ok === true));
+    else if (b.action === 'unlink') await queue(() => duoUnlink(id));
+    return { profile: await profile(await find('id', id)), note: lastNote.get(id) || '' };
+  },
   async '/api/me'(b) {
     const u = await find('token', hash(b.token));
     if (!u) throw new Error('Abar login koro');
+    seen.set(u.id, Date.now());
     return { profile: await profile(u) };
   },
   async '/api/friend'(b) {
@@ -185,7 +201,81 @@ const server = http.createServer((req, res) => {
 });
 
 // ---------- Multiplayer ----------
-const players = new Map(); // id -> {x, z}
+const players = new Map(); // id -> {x, z, name, char, outfit, duo}
+const sockets = new Map(); // id -> ws
+
+// ---------- Duo: Unlinked -> Pending -> Active_Duo -> Cooldown_Unlink ----------
+const invites = new Map(); // jake invite kora hoyeche -> {from, until}
+const INVITE_MS = 30000, COOLDOWN_MS = 60000;
+let duoQueue = Promise.resolve(); // ek shathe duita accept jeno na hoy
+const queue = (job) => (duoQueue = duoQueue.then(job).catch((e) => console.error(e.message)));
+const sendTo = (id, msg) => {
+  const s = sockets.get(id);
+  if (s?.readyState === WebSocket.OPEN) s.send(JSON.stringify(msg));
+};
+async function duoState(id) {
+  const u = await find('id', id);
+  if (!u) return;
+  const partner = u.data.duo ? await find('id', u.data.duo) : null;
+  sendTo(id, { t: 'duo', partner: partner && { id: partner.id, name: partner.data.name, online: players.has(partner.id) },
+    wait: Math.max(0, Math.ceil(((u.data.cooldown || 0) - Date.now()) / 1000)) });
+}
+function setBadge(id, duo) {
+  const p = players.get(id);
+  if (!p) return;
+  p.duo = duo;
+  broadcast({ t: 'move', id, ...p }, sockets.get(id));
+}
+const lastNote = new Map(), seen = new Map(); // seen: home page e shesh kokhon chilo
+const note = (id, text) => { lastNote.set(id, text); sendTo(id, { t: 'note', text }); };
+const isOnline = (id) => players.has(id) || Date.now() - (seen.get(id) || 0) < 15000;
+async function blocked(u) {
+  if (u.data.duo) return 'Age theke duo ache';
+  if ((u.data.cooldown || 0) > Date.now()) return 'Cooldown cholche, ektu pore';
+  return null;
+}
+async function duoInvite(from, to) {
+  if (from === to || !isOnline(to)) return note(from, 'Player online nai');
+  const a = await find('id', from), b = await find('id', to);
+  const why = await blocked(a) || (await blocked(b) && 'Oi player ekhon free na');
+  if (why) return note(from, why);
+  const old = invites.get(to);
+  if (old && old.until > Date.now()) return note(from, 'Oi player er ekta invite pending ache');
+  invites.set(to, { from, until: Date.now() + INVITE_MS });
+  sendTo(to, { t: 'invite', from, name: a.data.name });
+  note(from, 'Invite gelo (Pending)');
+}
+async function duoReply(to, from, ok) {
+  const inv = invites.get(to);
+  if (!inv || inv.from !== from || inv.until < Date.now()) return note(to, 'Invite ar nai');
+  invites.delete(to);
+  if (!ok) return note(from, 'Invite accept hoy nai');
+  const a = await find('id', from), b = await find('id', to);
+  if (await blocked(a) || await blocked(b)) return note(to, 'Ekhon duo hobe na');
+  a.data.duo = to;
+  b.data.duo = from;
+  await update(a);
+  await update(b);
+  setBadge(from, to);
+  setBadge(to, from);
+  note(from, 'Duo hoye gelo!');
+  note(to, 'Duo hoye gelo!');
+  await duoState(from);
+  await duoState(to);
+}
+async function duoUnlink(id) {
+  const a = await find('id', id);
+  if (!a?.data.duo) return;
+  const b = await find('id', a.data.duo);
+  for (const u of [a, b]) {
+    if (!u) continue;
+    u.data.duo = null;
+    u.data.cooldown = Date.now() + COOLDOWN_MS;
+    await update(u);
+    setBadge(u.id, null);
+    await duoState(u.id);
+  }
+}
 const wss = new WebSocketServer({ server, maxPayload: 512 });
 function broadcast(msg, except) {
   const text = JSON.stringify(msg);
@@ -202,9 +292,11 @@ wss.on('connection', async (ws, req) => {
   if (ws.readyState !== WebSocket.OPEN) return;
   if (players.has(id) || players.size >= MAX_PLAYERS) return ws.close(1013, 'busy');
   const { char, outfit } = fill(u.data);
-  players.set(id, { x: 0, z: 0, char, outfit });
+  players.set(id, { x: 0, z: 0, char, outfit, name: u.data.name, duo: u.data.duo || null });
+  sockets.set(id, ws);
   ws.send(JSON.stringify({ t: 'welcome', id, players: Object.fromEntries(players) }));
-  broadcast({ t: 'move', id, x: 0, z: 0, char, outfit }, ws);
+  broadcast({ t: 'move', id, ...players.get(id) }, ws);
+  queue(() => duoState(id));
 
   let count = 0;
   const timer = setInterval(() => (count = 0), 1000);
@@ -214,14 +306,19 @@ wss.on('connection', async (ws, req) => {
     try { m = JSON.parse(data); } catch { return; }
     if (!m) return;
     if (m.t === 'move' && Number.isFinite(m.x) && Number.isFinite(m.z)) {
-      const p = { x: clamp(m.x), z: clamp(m.z), char, outfit };
+      const p = { ...players.get(id), x: clamp(m.x), z: clamp(m.z) };
       players.set(id, p);
       broadcast({ t: 'move', id, ...p }, ws);
     } else if (m.t === 'hello') broadcast({ t: 'hello', id }, ws);
+    else if (m.t === 'duo_invite') queue(() => duoInvite(id, String(m.to)));
+    else if (m.t === 'duo_reply') queue(() => duoReply(id, String(m.from), m.ok === true));
+    else if (m.t === 'duo_unlink') queue(() => duoUnlink(id));
   });
   ws.on('close', () => {
     clearInterval(timer);
     players.delete(id);
+    sockets.delete(id);
+    invites.delete(id);
     broadcast({ t: 'leave', id });
   });
 });
