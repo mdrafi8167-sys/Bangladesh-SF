@@ -77,7 +77,7 @@ import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/
 
 const $ = (id) => document.getElementById(id);
 const COLORS = { classic: '#27365c', red: '#a8322d', green: '#1f7a4d', white: '#eeeeee', black: '#22222a', jacket: '#3a3f4a' };
-const PRICE = { classic: 0, red: 200, green: 200, white: 300, black: 400, jacket: 500 };
+const PRICE = { classic: 0, red: 200, green: 200, white: 300, black: 400, jacket: 0 };
 let token = null, me = null;
 try { token = localStorage.getItem('srfToken'); } catch {}
 
