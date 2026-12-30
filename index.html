@@ -58,6 +58,34 @@ button{font:inherit;font-weight:700;border:0;border-radius:12px;min-height:44px;
 #bDuo.alert{box-shadow:0 0 0 4px #ffd166}
 #me,.friend{cursor:pointer}
 #pair{left:50%;top:10px;transform:translateX(-50%);white-space:nowrap;font-weight:800;pointer-events:none}
+#panel.side{left:10px;transform:translateY(-50%);width:min(260px,62vw);z-index:2}
+.thumb{width:64px;height:88px;border-radius:8px;background:#e9e3cf;color:#222;font-size:10px}
+/* game HUD */
+#game button.ic{position:fixed;display:flex;align-items:center;justify-content:center;border-radius:50%;padding:0;width:46px;height:46px;min-height:0;background:rgba(50,55,60,.62);border:2px solid rgba(235,240,245,.7)}
+#game svg{fill:none;stroke:#fff;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;width:60%;height:60%}
+#hud{left:8px;top:8px;display:flex;gap:8px;align-items:center;padding:4px 10px 4px 4px;border-radius:32px 12px 12px 32px}
+#hudav{width:46px;height:46px;border-radius:50%;background:#4f8fb0;border:2px solid #fff;display:grid;place-items:center;font-size:22px;font-weight:900}
+#hud b{display:block}.bar{display:block;width:100px;height:6px;border-radius:3px;margin:2px 0}.bar.g{background:#7ed957}.bar.c{width:70px;background:#59c9f5}
+#game #status{left:8px;top:74px;font-size:11px;padding:3px 8px}
+#game #back{left:8px;right:auto;top:104px;min-height:32px;padding:2px 10px;font-size:12px}
+#map{right:8px;top:8px;width:104px;height:104px;border-radius:50%}
+#map.big{border-radius:12px;z-index:4}
+#north{position:fixed;right:52px;top:2px;background:#222;border-radius:50%;width:16px;height:16px;font-size:10px;display:grid;place-items:center}
+#game #bag{right:176px;top:10px}#game #gear{right:122px;top:10px}#game #help{right:122px;top:62px}
+#game button#hello{right:12px;bottom:14px;width:88px;height:88px}
+#game #jump{right:110px;bottom:66px}#game #run{right:110px;bottom:12px}
+#game #run.on{background:#d98a12}
+#game #chat{right:66px;bottom:112px;width:54px;height:54px}
+#game button#duo{right:8px;bottom:112px;width:52px;height:52px;border-radius:50%;font-size:9px}
+#game #duo svg{fill:#fff;width:22px;height:22px}
+#emotes{position:fixed;left:50%;bottom:10px;transform:translateX(-50%);display:flex;gap:2px;background:rgba(50,55,60,.62);border-radius:30px;padding:3px 8px}
+#emotes button{background:none;width:38px;height:42px;min-height:0;padding:0}
+#stick{position:fixed;left:22px;bottom:14px;width:120px;height:120px;border-radius:50%;background:rgba(50,55,60,.3);border:2px solid rgba(255,255,255,.6);pointer-events:none}
+#stick span{position:absolute;font-size:10px;left:55px;top:4px}#stick span:nth-child(2){top:auto;bottom:4px}
+#stick span:nth-child(3){left:6px;top:53px}#stick span:nth-child(4){left:auto;right:6px;top:53px}
+#knob{position:absolute;left:36px;top:36px;width:48px;height:48px;border-radius:50%;background:rgba(255,255,255,.75)}
+#gpanel{left:50%;top:50%;transform:translate(-50%,-50%);width:min(300px,80vw);max-height:80vh;overflow:auto;z-index:5}
+@media (orientation:portrait){#pair{top:136px}#emotes{bottom:176px}#game #bag{right:8px;top:120px}#game #gear{right:8px;top:172px}#game #help{right:8px;top:224px}}
 </style>
 </head>
 <body>
@@ -79,11 +107,12 @@ button{font:inherit;font-weight:700;border:0;border-radius:12px;min-height:44px;
 <button id="fbbtn" hidden>Facebook diye login</button>
 <div id="err" role="alert"></div>
 </div>
-<div id="game" hidden><div class="box" id="status">Loading...</div><button id="back">Home</button><div class="box" id="pair"></div><button id="hello">Hello</button><button id="duo" aria-label="Duo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7-4.4-9-8.6C1.600 8 3.800 5 7 5c2 0 3.800 1.200 5 3 1.200-1.800 3-3 5-3 3.200 0 5.400 3 4 6.400-2 4.200-9 8.600-9 8.600z"/></svg>Duo</button><div class="box" id="duopanel" hidden></div><div class="box" id="invite" hidden></div><div class="box" id="toast" hidden></div><canvas id="map" width="448" height="448" aria-label="DU map, boro korte chapo"></canvas></div>
+<div id="game" hidden><div class="box" id="status">Loading...</div><button id="back">Home</button><div class="box" id="pair"></div><button id="hello" class="ic" aria-label="Hello"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 13V6a1.500 1.500 0 0 1 3 0v5V4.500a1.500 1.500 0 0 1 3 0V11V6a1.500 1.500 0 0 1 3 0v8c0 4-2 7-6 7-3 0-4-2-7-7 0-2 2-2 4 1z"/></svg></button><div class="box" id="hud"><div id="hudav"></div><div><b id="hudname"></b><i class="bar g"></i><i class="bar c"></i><span class="lv">Lv. <span id="hudlv">1</span></span></div></div><button class="ic" id="bag" aria-label="Bag"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9a6 6 0 0 1 12 0v11H6zM9 4V3h6v1M9 13h6v4H9z"/></svg></button><button class="ic" id="gear" aria-label="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></svg></button><button class="ic" id="help" aria-label="Help"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 9a3 3 0 1 1 4.500 2.600c-1 .600-1.500 1.200-1.500 2.400M12 18v.100"/></svg></button><button class="ic" id="chat" aria-label="Chat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h13v9H9l-4 3v-3H3zM19 9h2v9h-2v3l-4-3h-5"/></svg></button><button class="ic" id="jump" aria-label="Jump"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 5a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM6 9l5-2 4 3 4 0M11 7l-1 7 6 2-1 6M10 14l-5 3"/></svg></button><button class="ic" id="run" aria-label="Run"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM8 9l5-2 3 4 4 1M13 7l-3 7 5 3 0 5M10 14l-3 4-4 0M2 8h4M2 12h3"/></svg></button><div id="emotes"><button class="em" id="e-smile" aria-label="Smile"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM8 14c2 3 6 3 8 0M9 9v1M15 9v1"/></svg></button><button class="em" id="e-laugh" aria-label="Laugh"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM7.5 13h9c-1 5-8 5-9 0zM8 9l2 1M16 9l-2 1"/></svg></button><button class="em" id="e-wink" aria-label="Wink"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM8 14c2 3 6 3 8 0M9 9v1M14 9.500h2"/></svg></button><button class="em" id="e-wave" aria-label="Wave"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 13V6a1.500 1.500 0 0 1 3 0v5V4.500a1.500 1.500 0 0 1 3 0V11V6a1.500 1.500 0 0 1 3 0v8c0 4-2 7-6 7-3 0-4-2-7-7 0-2 2-2 4 1z"/></svg></button><button class="em" id="e-cheer" aria-label="Cheer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM6 5l3 5h6l3-5M10 10v11M14 10v11"/></svg></button><button class="em" id="e-dance" aria-label="Dance"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 6a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM5 9l5 0 3 1 2 4 4 0M10 10l1 6-4 5M11 16l4 2v4"/></svg></button></div><div id="stick" aria-hidden="true"><span>▲</span><span>▼</span><span>◀</span><span>▶</span><i id="knob"></i></div><div class="box" id="gpanel" hidden></div><div id="north" aria-hidden="true">N</div><button id="duo" aria-label="Duo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7-4.4-9-8.6C1.600 8 3.800 5 7 5c2 0 3.800 1.200 5 3 1.200-1.800 3-3 5-3 3.200 0 5.400 3 4 6.400-2 4.200-9 8.600-9 8.600z"/></svg>Duo</button><div class="box" id="duopanel" hidden></div><div class="box" id="invite" hidden></div><div class="box" id="toast" hidden></div><canvas id="map" width="448" height="448" aria-label="DU map, boro korte chapo"></canvas></div>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
 <script type="module">
 import * as THREE from 'three';
 import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/GLTFLoader.js';
+import { clone as cloneSkinned } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/utils/SkeletonUtils.js';
 
 const $ = (id) => document.getElementById(id);
 const COLORS = { classic: '#27365c', red: '#a8322d', green: '#1f7a4d', white: '#eeeeee', black: '#22222a', jacket: '#3a3f4a', dress: '#7a2f4f' };
@@ -199,35 +228,153 @@ async function addModel(parent, file, size, x, y, z, turn = 0) {
     return holder;
   } catch (e) { console.error(file, e); return null; }
 }
+// rigged character (skeleton + animation)
+async function addCharacter(holder, file) {
+  if (!(await modelList).includes(file)) return null;
+  cache[file] ||= gltf.loadAsync('/' + file);
+  try {
+    const data = await cache[file];
+    const model = cloneSkinned(data.scene);
+    model.updateMatrixWorld(true);
+    const b = new THREE.Box3().setFromObject(model);
+    const scale = 2.1 / Math.max(b.max.y - b.min.y, 0.001); // onno character er soman
+    model.scale.multiplyScalar(scale);
+    model.position.y -= b.min.y * scale;
+    model.traverse((o) => { if (o.isMesh) o.frustumCulled = false; });
+    // T-pose theke hat namano, tarpor joint gulo rig e rakha
+    holder.updateMatrixWorld(true);
+    model.updateMatrixWorld(true);
+    const body = new THREE.Group();
+    body.add(model);
+    const bone = (re) => { let found = null; model.traverse((o) => { if (!found && re.test(o.name)) found = o; }); return found; };
+    // world axis ke bone er parent er hisabe ana
+    const local = (o, x, y, z) => {
+      body.updateMatrixWorld(true);
+      return new THREE.Vector3(x, y, z).applyQuaternion(o.parent.getWorldQuaternion(new THREE.Quaternion()).invert()).normalize();
+    };
+    const turn = (o, axis, angle) => o.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(axis, angle));
+    for (const [side, re] of [[-1, /^LeftArm_/], [1, /^RightArm_/]]) {
+      const o = bone(re);
+      if (o) turn(o, local(o, 0, 0, 1), side * 1.3);
+    }
+    const jointOf = (re) => { const o = bone(re); return o && { o, rest: o.quaternion.clone(), axis: local(o, 1, 0, 0) }; };
+    const rig = { body, legs: [], arms: [], phase: 0, speed: 0 };
+    for (const side of ['Left', 'Right']) {
+      const hip = jointOf(new RegExp('^' + side + 'UpLeg_')), knee = jointOf(new RegExp('^' + side + 'Leg_'));
+      const shoulder = jointOf(new RegExp('^' + side + 'Arm_')), elbow = jointOf(new RegExp('^' + side + 'ForeArm_'));
+      if (hip && knee) rig.legs.push({ hip, knee });
+      if (shoulder && elbow) rig.arms.push({ shoulder, elbow });
+    }
+    holder.userData.rig = rig;
+    holder.add(body);
+    return holder;
+  } catch (e) { console.error(file, e); return null; }
+}
 function character(type, outfit) {
   const p = new THREE.Group();
+  if (type === 'opurbo') {
+    p.userData.ready = addCharacter(p, 'opurbo.glb');
+    return p;
+  }
   const female = type === 'female';
   const top = COLORS[outfit] || COLORS.classic;
   const skin = '#d9a07a', hair = '#20160f';
+  const dress = outfit === 'dress', glb = dress || outfit === 'jacket'; // 3D model wala kapor
+  const body = new THREE.Group(); // jhaka, lafano shob body te
+  p.add(body);
+  const rig = (p.userData.rig = { body, legs: [], arms: [], phase: 0, speed: 0 });
+  const joint = (parent, x, y, z) => {
+    const j = new THREE.Group();
+    j.position.set(x, y, z);
+    parent.add(j);
+    return j;
+  };
+  const pants = female ? '#e8dcc4' : '#c8ad84';
   for (const x of [-0.14, 0.14]) {
-    tube(p, x, 0.45, 0, 0.11, 0.9, female ? '#e8dcc4' : '#c8ad84');
-    box(p, x, 0.06, 0.06, 0.2, 0.12, 0.34, '#f2f2f2');
+    if (dress) continue; // dress e paa dheke jay
+    const hip = joint(body, x, 0.9, 0), knee = joint(hip, 0, -0.43, 0);
+    tube(hip, 0, -0.22, 0, 0.115, 0.46, pants);
+    tube(knee, 0, -0.21, 0, 0.095, 0.44, pants);
+    ball(knee, 0, 0, 0, 0.11, pants);
+    box(knee, 0, -0.41, 0.06, 0.2, 0.12, 0.34, '#f2f2f2');
+    rig.legs.push({ hip, knee });
   }
-  if (female) mesh(p, new THREE.CylinderGeometry(0.24, 0.42, 1, 16), top, 0, 1.15, 0); // kameez
-  else mesh(p, new THREE.CylinderGeometry(0.34, 0.27, 0.8, 16), top, 0, 1.28, 0);
+  if (glb) tube(body, 0, 1.3, 0, 0.14, 0.8, top); // model er bhetorer shorir
+  else if (female) mesh(body, new THREE.CylinderGeometry(0.24, 0.42, 1, 16), top, 0, 1.15, 0); // kameez
+  else mesh(body, new THREE.CylinderGeometry(0.34, 0.27, 0.8, 16), top, 0, 1.28, 0);
   for (const side of [-1, 1]) {
-    const arm = tube(p, side * 0.39, 1.3, 0, 0.08, 0.7, top);
-    arm.rotation.z = side * 0.14;
-    if (!female && outfit === 'classic') box(p, side * 0.2, 1.52, 0.02, 0.24, 0.26, 0.6, '#7c2433'); // jacket er kadh
-    ball(p, side * 0.45, 0.91, 0, 0.09, skin);
-    ball(p, side * 0.09, 1.99, 0.25, 0.035, hair);
+    if (!glb) {
+      const shoulder = joint(body, side * 0.37, 1.62, 0), elbow = joint(shoulder, 0, -0.34, 0);
+      shoulder.rotation.z = side * 0.12;
+      tube(shoulder, 0, -0.17, 0, 0.085, 0.36, top);
+      tube(elbow, 0, -0.15, 0, 0.07, 0.32, top);
+      ball(elbow, 0, -0.35, 0, 0.08, skin);
+      rig.arms.push({ shoulder, elbow });
+    }
+    if (!female && outfit === 'classic') box(body, side * 0.2, 1.52, 0.02, 0.24, 0.26, 0.6, '#7c2433'); // jacket er kadh
+    if (glb) { // model er hatar mathay haat
+      const [hx, hy] = dress ? [0.31, 1.02] : [0.63, 1.18];
+      ball(body, side * hx, hy, 0, 0.08, skin);
+    }
+    ball(body, side * 0.09, 1.99, 0.25, 0.035, hair);
   }
-  ball(p, 0, 1.96, 0, 0.28, skin);
-  ball(p, 0, 2.07, -0.05, 0.29, hair);
-  box(p, 0, 1.86, 0.27, 0.12, 0.03, 0.02, '#8a3b32');
+  ball(body, 0, 1.96, 0, 0.28, skin);
+  ball(body, 0, 2.07, -0.05, 0.29, hair);
+  box(body, 0, 1.86, 0.27, 0.12, 0.03, 0.02, '#8a3b32');
   if (female) {
-    box(p, 0, 1.75, -0.2, 0.48, 0.75, 0.14, hair);
-    box(p, 0, 1.55, 0.3, 0.55, 0.12, 0.05, '#e0a83a'); // orna
+    box(body, 0, 1.75, -0.2, 0.48, 0.75, 0.14, hair);
+    if (!glb) box(body, 0, 1.55, 0.3, 0.55, 0.12, 0.05, '#e0a83a'); // orna
   }
-  box(p, 0, 1.3, -0.36, 0.42, 0.55, 0.18, '#8a6a48'); // backpack
-  if (outfit === 'jacket') addModel(p, 'jacket.glb', 1, 0, 1.3, 0);
-  if (outfit === 'dress') addModel(p, 'dress.glb', 1.5, 0, 0.95, 0);
+  if (!glb) box(body, 0, 1.3, -0.36, 0.42, 0.55, 0.18, '#8a6a48'); // backpack
+  if (outfit === 'jacket') p.userData.ready = addModel(body, 'jacket.glb', 1.3, 0, 1.32, 0);
+  if (dress) p.userData.ready = addModel(body, 'dress.glb', 1.68, 0, 0.84, -0.29); // pichhoner lej er jnno -z
   return p;
+}
+
+// ---------- Hata / dorano ----------
+const WALK = 3.5, RUN = 8;
+function bend(j, angle) {
+  if (j.o) j.o.quaternion.setFromAxisAngle(j.axis, angle).multiply(j.rest); // glb bone
+  else j.rotation.x = angle;
+}
+function locomote(p, speed, dt) {
+  const rig = p.userData.rig;
+  if (!rig) return;
+  rig.speed += (speed - rig.speed) * Math.min(1, dt * 10);
+  const v = rig.speed;
+  const move = Math.min(v / WALK, 1); // 0 = darano, 1 = hata
+  const run = Math.min(Math.max((v - WALK) / (RUN - WALK), 0), 1);
+  if (v > 0.1) rig.phase += (v / (2.2 + 1.4 * run)) * Math.PI * 2 * dt; // paa matite pichhlay na
+  else rig.phase = 0;
+  const sin = Math.sin(rig.phase), cos = Math.cos(rig.phase), t = performance.now() / 1000;
+  rig.legs.forEach(({ hip, knee }, i) => {
+    const s = i ? -1 : 1;
+    bend(hip, -s * sin * move * (0.5 + 0.4 * run));
+    bend(knee, move * (0.08 + Math.max(0, s * cos) * (0.8 + 0.9 * run))); // samne anar somoy hatu bhanj
+  });
+  rig.arms.forEach(({ shoulder, elbow }, i) => {
+    const s = i ? -1 : 1;
+    bend(shoulder, s * sin * move * (0.35 + 0.55 * run)); // paa er ulta hat
+    bend(elbow, -(0.12 + move * 0.2 + run * 1.2));
+  });
+  rig.body.rotation.x = run * 0.2; // dorale samne jhuke
+  rig.body.rotation.z = sin * move * 0.025;
+  rig.body.position.y = Math.abs(cos) * move * (0.05 + 0.07 * run) + Math.sin(t * 2) * 0.008 * (1 - move); // nishash
+}
+const turnTo = (p, angle, dt) => {
+  const diff = Math.atan2(Math.sin(angle - p.rotation.y), Math.cos(angle - p.rotation.y));
+  p.rotation.y += diff * Math.min(1, dt * 12);
+};
+// onno player: 10 bar/second position ashe, tai majhkhane mosrin kore
+function follow(p, dt) {
+  const goal = p.userData.goal;
+  if (!goal) return;
+  const dx = goal.x - p.position.x, dz = goal.z - p.position.z, k = Math.min(1, dt * 10);
+  const speed = (Math.hypot(dx, dz) * k) / Math.max(dt, 0.001);
+  p.position.x += dx * k;
+  p.position.z += dz * k;
+  if (speed > 0.3) turnTo(p, Math.atan2(dx, dz), dt);
+  locomote(p, speed > 0.3 ? speed : 0, dt);
 }
 
 // Home scene
@@ -328,6 +475,38 @@ async function duoAct(data) {
   } catch (e) { alert(e.message); }
 }
 const line = (text) => el('div', text);
+// Clothes option er 3D chobi
+let shot = null;
+const thumbs = {};
+function thumbnail(char, outfit) {
+  return (thumbs[char + outfit] ||= (async () => {
+    const p = character(char, outfit);
+    const model = await p.userData.ready;
+    if (model === null) throw new Error('Model file nai');
+    shot ||= new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    shot.setSize(160, 220);
+    const scene = new THREE.Scene();
+    scene.add(new THREE.HemisphereLight('#ffffff', '#666666', 2.6), p);
+    p.rotation.y = 0.35;
+    const cam = new THREE.PerspectiveCamera(30, 160 / 220, 0.1, 20);
+    cam.position.set(0, 1.25, 4.6);
+    cam.lookAt(0, 1.12, 0);
+    shot.render(scene, cam);
+    return shot.domElement.toDataURL();
+  })());
+}
+function clothRow(item) {
+  const r = row(item + ' outfit', me.outfit === item ? 'Pora ache' : 'Poro', me.outfit === item ? null : () => act('/api/equip', { item }));
+  const img = document.createElement('img');
+  img.alt = item;
+  img.className = 'thumb';
+  thumbnail(me.char, item).then((url) => (img.src = url)).catch(() => {
+    delete thumbs[me.char + item];
+    img.alt = item + '.glb load hoy nai';
+  });
+  r.prepend(img);
+  return r;
+}
 const panels = {
   Profile: () => {
     const f = me.friends.find((x) => x.id === viewing);
@@ -357,16 +536,17 @@ const panels = {
     return rows;
   },
   Collection: () => me.owned.map((i) => row(i + ' outfit', me.outfit === i ? 'Pora ache' : 'Tomar')),
-  Characters: () => [['male', 'Male'], ['female', 'Female']].map(([id, n]) =>
+  Characters: () => [...[['male', 'Male'], ['female', 'Female'], ['opurbo', 'Opurbo']].map(([id, n]) =>
     row(n, me.char === id ? 'Selected' : 'Select', me.char === id ? null : () => act('/api/char', { char: id }))),
+    line('Opurbo model: Md tahin khan (Sketchfab), CC BY 4.0')],
   Shop: () => Object.keys(PRICE).filter((i) => PRICE[i]).map((i) =>
     me.owned.includes(i) ? row(i + ' outfit', 'Kena') : row(i + ' outfit', '৳ ' + PRICE[i], () => act('/api/buy', { item: i }))),
-  Clothes: () => me.owned.map((i) =>
-    row(i + ' outfit', me.outfit === i ? 'Pora ache' : 'Poro', me.outfit === i ? null : () => act('/api/equip', { item: i }))),
+  Clothes: () => ['dress', 'jacket', ...me.owned.filter((i) => i !== 'dress' && i !== 'jacket')].map(clothRow),
 };
 function openPanel(name) {
   openName = name;
   $('panel').replaceChildren(row(name, 'X', () => { openName = null; $('panel').hidden = true; }), ...panels[name]());
+  $('panel').classList.toggle('side', name === 'Clothes'); // character dekha jay
   $('panel').hidden = false;
 }
 for (const name of ['Collection', 'Characters', 'Shop', 'Clothes']) $('b' + name).onclick = () => me && openPanel(name);
@@ -447,11 +627,13 @@ const map = $('map'), pen = map.getContext('2d');
 map.onclick = () => map.classList.toggle('big');
 function drawMap() {
   const at = (v) => (v + 28) * (map.width / 56);
+  const big = map.classList.contains('big');
+  pen.setTransform(1, 0, 0, 1, 0, 0);
   pen.fillStyle = '#e9e3cf';
   pen.fillRect(0, 0, map.width, map.height);
+  if (!big) pen.setTransform(2, 0, 0, 2, map.width / 2 - 2 * at(player.position.x), map.height / 2 - 2 * at(player.position.z));
   pen.fillStyle = '#9fcf8a';
   pen.fillRect(at(16.5), at(-24), at(27.5) - at(16.5), at(-6) - at(-24));
-  const big = map.classList.contains('big');
   pen.fillStyle = '#ffffff'; // rasta
   for (const z of [-19, -8, 6, 17]) pen.fillRect(0, at(z) - 4, map.width, 8);
   pen.fillRect(at(3) - 4, 0, 8, map.height);
@@ -476,14 +658,6 @@ function drawMap() {
 let playing = false, ws = null, player = null, myId = null, timer = 0;
 const others = new Map();
 
-function sayHello(p) {
-  if (p.userData.bubble) return;
-  const b = textSprite('Hello!', 4, 80, '#fff');
-  b.position.y = 2.8;
-  p.add(b);
-  p.userData.bubble = b;
-  setTimeout(() => { p.remove(b); p.userData.bubble = null; }, 2000);
-}
 // ---------- Duo ----------
 let duo = { partner: null, wait: 0 }, aura = true, toastTimer = 0;
 function ring() {
@@ -548,22 +722,87 @@ function onDuo(m) {
   if (!$('duopanel').hidden) renderDuo();
 }
 
+// ---------- HUD: emote, chat, bag, settings ----------
+const FACES = { smile: '😊', laugh: '😄', wink: '😉', wave: '👋 Hello!', cheer: '🙌', dance: '💃' };
+const CHAT = ['Hi!', 'Cholo TSC te', 'Ektu darao', 'Dhonnobad', 'Bye'];
+let running = false;
+function bubble(p, text) {
+  if (p.userData.bubble) p.remove(p.userData.bubble);
+  const b = textSprite(text, 4.5, 68, '#fff');
+  b.position.y = 3.1;
+  p.add(b);
+  p.userData.bubble = b;
+  setTimeout(() => { p.remove(b); if (p.userData.bubble === b) p.userData.bubble = null; }, 2500);
+}
+function playEmote(p, e) {
+  if (FACES[e]) bubble(p, FACES[e]);
+  if (['jump', 'dance', 'cheer'].includes(e)) p.userData.act = { e, t: 0 };
+}
+function doEmote(e) {
+  if (e === 'jump' && player.userData.act) return;
+  playEmote(player, e);
+  send({ t: 'emote', e });
+}
+function animate(p, dt) {
+  const a = p.userData.act;
+  if (!a) return;
+  a.t += dt;
+  const end = a.e === 'jump' ? 0.6 : 2.4;
+  p.position.y = a.e === 'jump' ? Math.sin(Math.PI * Math.min(a.t / end, 1)) * 1.2 : Math.abs(Math.sin(a.t * 8)) * 0.3;
+  if (a.e === 'dance') p.rotation.y += dt * 7;
+  if (a.t >= end) { p.position.y = 0; p.userData.act = null; }
+}
+function gameWindow(title, rows) {
+  $('gpanel').replaceChildren(row(title, 'X', () => ($('gpanel').hidden = true)), ...rows);
+  $('gpanel').hidden = false;
+}
+async function wear(item) {
+  await act('/api/equip', { item });
+  const old = player;
+  player = character(me.char, me.outfit);
+  player.position.copy(old.position);
+  world.remove(old);
+  world.add(player);
+  badge(player, !!duo.partner);
+  send({ t: 'look' });
+  $('gpanel').hidden = true;
+}
+$('jump').onclick = () => doEmote('jump');
+$('run').onclick = () => { running = !running; $('run').classList.toggle('on', running); };
+for (const e of Object.keys(FACES)) $('e-' + e).onclick = () => doEmote(e);
+$('chat').onclick = () => gameWindow('Chat', CHAT.map((text, i) => row(text, 'Pathao', () => {
+  bubble(player, text);
+  send({ t: 'chat', i });
+  $('gpanel').hidden = true;
+})));
+$('bag').onclick = () => gameWindow('Bag', me.owned.map((i) => row(i + ' outfit', me.outfit === i ? 'Pora ache' : 'Poro', me.outfit === i ? null : () => wear(i))));
+function settings() {
+  gameWindow('Settings', [row('Duo Aura', aura ? 'On' : 'Off', () => { aura = !aura; settings(); }),
+    row('Home page', 'Jao', () => { $('gpanel').hidden = true; setPlaying(false); })]);
+}
+$('gear').onclick = settings;
+$('help').onclick = () => gameWindow('Help', ['Joystick ba screen drag: hata', 'Haat icon: Hello', 'Niche: emote', 'Map e chapo: boro map'].map((t) => el('div', t)));
+
 function removeOther(id) {
   const p = others.get(id);
   if (p) { world.remove(p); others.delete(id); }
 }
 function moveOther(id, d) {
+  const old = others.get(id);
+  if (old && old.userData.look !== d.char + d.outfit) removeOther(id); // kapor bodlalo
   if (!others.has(id)) {
     const p = character(d.char, d.outfit);
+    p.userData.look = d.char + d.outfit;
+    if (old) p.position.copy(old.position);
     others.set(id, p);
     world.add(p);
   }
   const p = others.get(id);
   p.userData.name = d.name;
   badge(p, !!d.duo);
-  const dx = d.x - p.position.x, dz = d.z - p.position.z;
-  if (dx || dz) p.rotation.y = Math.atan2(dx, dz);
-  p.position.set(d.x, 0, d.z);
+  const fresh = !p.userData.goal && !old;
+  p.userData.goal = { x: d.x, z: d.z };
+  if (fresh) p.position.set(d.x, 0, d.z);
 }
 function clearOthers() {
   myId = null;
@@ -580,7 +819,8 @@ function connect() {
       myId = m.id;
       for (const [id, d] of Object.entries(m.players)) if (id !== myId) moveOther(id, d);
     } else if (m.t === 'move') moveOther(m.id, m);
-    else if (m.t === 'hello' && others.has(m.id)) sayHello(others.get(m.id));
+    else if (m.t === 'emote' && others.has(m.id)) playEmote(others.get(m.id), m.e);
+    else if (m.t === 'chat' && others.has(m.id)) bubble(others.get(m.id), CHAT[m.i]);
     else if (m.t === 'leave') removeOther(m.id);
     else if (m.t === 'duo') onDuo(m);
     else if (m.t === 'invite') showInvite(m);
@@ -594,7 +834,7 @@ function connect() {
   };
 }
 const send = (m) => { if (ws?.readyState === WebSocket.OPEN) ws.send(JSON.stringify(m)); };
-$('hello').onclick = () => { sayHello(player); send({ t: 'hello' }); };
+$('hello').onclick = () => doEmote('wave');
 function setPlaying(on) {
   playing = on;
   $('home').hidden = on;
@@ -604,6 +844,10 @@ function setPlaying(on) {
     player = character(me.char, me.outfit);
     world.add(player);
     showPair(me.duo);
+    $('hudname').textContent = me.name;
+    $('hudlv').textContent = me.level;
+    $('hudav').textContent = me.name[0].toUpperCase();
+    $('gpanel').hidden = true;
     connect();
   } else {
     const old = ws;
@@ -622,6 +866,11 @@ const cv = renderer.domElement;
 cv.addEventListener('pointerdown', (e) => {
   if (pointer !== null) return;
   pointer = e.pointerId; sx = e.clientX; sy = e.clientY;
+  if (playing) { // joystick er upor chaple tar majhkhan theke hisab
+    const r = $('stick').getBoundingClientRect();
+    const cx = r.x + r.width / 2, cy = r.y + r.height / 2;
+    if (Math.hypot(sx - cx, sy - cy) < r.width / 2) { sx = cx; sy = cy; }
+  }
   cv.setPointerCapture(pointer);
 });
 cv.addEventListener('pointermove', (e) => {
@@ -637,17 +886,29 @@ cv.addEventListener('pointercancel', stop);
 
 const clamp = (v) => Math.max(-28, Math.min(28, v));
 const clock = new THREE.Clock();
+let vx = 0, vz = 0;
 renderer.setAnimationLoop(() => {
   const dt = Math.min(clock.getDelta(), 0.1);
   if (!playing) {
     camera.position.set(Math.sin(clock.elapsedTime * 0.3) * 0.6, 2.2, Math.max(8.5, 3 + 9 / camera.aspect)); // portrait e pichhe jao
     camera.lookAt(0, 2, 0);
+    if (hero) locomote(hero, 0, dt);
     renderer.render(home, camera);
     return;
   }
-  player.position.x = clamp(player.position.x + dx * 7 * dt);
-  player.position.z = clamp(player.position.z + dz * 7 * dt);
-  if (dx || dz) player.rotation.y = Math.atan2(dx, dz);
+  // joystick olpo thelle aste, ar gati dhire barhe
+  const top = running ? RUN : WALK, k = Math.min(1, dt * 8);
+  vx += (dx * top - vx) * k;
+  vz += (dz * top - vz) * k;
+  const ox = player.position.x, oz = player.position.z;
+  player.position.x = clamp(ox + vx * dt);
+  player.position.z = clamp(oz + vz * dt);
+  const moved = Math.hypot(player.position.x - ox, player.position.z - oz) / Math.max(dt, 0.001);
+  $('knob').style.transform = `translate(${dx * 34}px, ${dz * 34}px)`;
+  if (dx || dz) turnTo(player, Math.atan2(dx, dz), dt);
+  locomote(player, moved, dt);
+  animate(player, dt);
+  for (const p of others.values()) { follow(p, dt); animate(p, dt); }
   camera.position.set(player.position.x, 8, player.position.z + 10);
   camera.lookAt(player.position.x, 1, player.position.z);
   timer += dt;
