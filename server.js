@@ -77,10 +77,11 @@ async function profile(u) {
   const { name, level, coins, char, outfit, owned, daily } = fill(u.data);
   return { id: u.id, name, level, coins, char, outfit, owned, dailyReady: daily !== today(), friends };
 }
-const SHOP = { classic: 0, red: 200, green: 200, white: 300, black: 400, jacket: 500 }; // outfit: dam
+const SHOP = { classic: 0, red: 200, green: 200, white: 300, black: 400, jacket: 0 }; // outfit: dam
 const today = () => new Date().toISOString().slice(0, 10);
 function fill(d) {
   d.char ||= 'male'; d.outfit ||= 'classic'; d.owned ||= ['classic'];
+  if (!d.owned.includes('jacket')) d.owned.push('jacket'); // free
   return d;
 }
 async function auth(b) {
