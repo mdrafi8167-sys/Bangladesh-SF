@@ -47,6 +47,8 @@ button{font:inherit;font-weight:700;border:0;border-radius:12px;min-height:44px;
 #go{width:150px;height:54px;font-size:28px;font-style:italic;font-weight:900;border:3px solid #ffe9a8;background:linear-gradient(180deg,#ffd66b,#d98a12);box-shadow:0 0 16px rgba(255,200,70,.8),inset 0 2px 0 rgba(255,255,255,.6);text-shadow:0 2px 2px #8a5200}
 #rotate{position:fixed;left:50%;bottom:76px;transform:translateX(-50%);white-space:nowrap;pointer-events:none;display:none}
 @media (orientation:portrait){#rotate{display:block}}
+#map{position:fixed;right:20px;top:62px;width:110px;height:110px;border:2px solid #fff;border-radius:12px;opacity:.92}
+#map.big{left:50%;top:50%;right:auto;transform:translate(-50%,-50%);width:min(92vw,88vh);height:min(92vw,88vh)}
 </style>
 </head>
 <body>
@@ -67,13 +69,15 @@ button{font:inherit;font-weight:700;border:0;border-radius:12px;min-height:44px;
 <button id="fbbtn" hidden>Facebook diye login</button>
 <div id="err" role="alert"></div>
 </div>
-<div id="game" hidden><div class="box" id="status">Loading...</div><button id="back">Home</button><button id="hello">Hello</button></div>
+<div id="game" hidden><div class="box" id="status">Loading...</div><button id="back">Home</button><button id="hello">Hello</button><canvas id="map" width="448" height="448" aria-label="DU map, boro korte chapo"></canvas></div>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
 <script type="module">
-import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+import * as THREE from 'three';
+import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/GLTFLoader.js';
 
 const $ = (id) => document.getElementById(id);
-const COLORS = { classic: '#27365c', red: '#a8322d', green: '#1f7a4d', white: '#eeeeee', black: '#22222a' };
-const PRICE = { classic: 0, red: 200, green: 200, white: 300, black: 400 };
+const COLORS = { classic: '#27365c', red: '#a8322d', green: '#1f7a4d', white: '#eeeeee', black: '#22222a', jacket: '#3a3f4a' };
+const PRICE = { classic: 0, red: 200, green: 200, white: 300, black: 400, jacket: 500 };
 let token = null, me = null;
 try { token = localStorage.getItem('srfToken'); } catch {}
 
@@ -164,6 +168,27 @@ function palm(s, x, z) {
     leaf.rotation.set(0, -a, -0.35, 'YXZ');
   }
 }
+// ---------- GLB model ----------
+const gltf = new GLTFLoader(), cache = {};
+const modelList = fetch('/api/config').then((r) => r.json()).then((c) => c.models || []);
+async function addModel(parent, file, size, x, y, z, turn = 0) {
+  if (!(await modelList).includes(file)) return null;
+  cache[file] ||= gltf.loadAsync('/' + file);
+  try {
+    const model = (await cache[file]).scene.clone(true);
+    const s = new THREE.Box3().setFromObject(model).getSize(new THREE.Vector3());
+    model.scale.multiplyScalar(size / Math.max(s.x, s.y, s.z, 0.001));
+    const mid = new THREE.Box3().setFromObject(model).getCenter(new THREE.Vector3());
+    model.position.sub(mid); // majhkhane ano
+    const holder = new THREE.Group();
+    holder.add(model);
+    const height = new THREE.Box3().setFromObject(model).getSize(new THREE.Vector3()).y;
+    holder.position.set(x, y === null ? height / 2 : y, z); // y null mane matite
+    holder.rotation.y = turn;
+    parent.add(holder);
+    return holder;
+  } catch (e) { console.error(file, e); return null; }
+}
 function character(type, outfit) {
   const p = new THREE.Group();
   const female = type === 'female';
@@ -190,6 +215,7 @@ function character(type, outfit) {
     box(p, 0, 1.55, 0.3, 0.55, 0.12, 0.05, '#e0a83a'); // orna
   }
   box(p, 0, 1.3, -0.36, 0.42, 0.55, 0.18, '#8a6a48'); // backpack
+  if (outfit === 'jacket') addModel(p, 'jacket.glb', 1, 0, 1.3, 0);
   return p;
 }
 
@@ -328,14 +354,65 @@ $('guest').onclick = () => login('guest');
 
 // ---------- Game ----------
 const world = newScene();
-hall(world, 0, -24);
-for (const [x, z] of [[-10, -4], [10, -4], [-16, 8], [16, 8], [-6, 16], [8, 18]]) tree(world, x, z);
-for (const [name, x, z, c] of [['TSC', 14, -12, '#d8c9a3'], ['Arts Building', -16, -10, '#c7604a'],
-  ['Central Library', -18, 16, '#1f6f8b'], ['Shahid Minar', 18, 18, '#eeeeee']]) {
-  box(world, x, 1.5, z, 6, 3, 4, c);
-  const l = textSprite(name, 8, 56, '#fff');
-  l.position.set(x, 4.2, z);
+// DU map: -z = uttor, x = purbo. Jayga gulo andaj
+const PLACES = [['Charukola', 8, -22, '#a8432f'], ['TSC', 8, -11, '#d8c9a3'], ['Raju', 11, -4, '#6b4a9e'],
+  ['Central Library', -10, -16, '#1f6f8b'], ['Arts Building', -11, -6, '#c7604a'], ['Modhur Canteen', -7, 4, '#c8892a'],
+  ['Nilkhet', -24, -8, '#777777'], ['SM Hall', -19, 10, '#31456e'], ['Jagannath Hall', -8, 13, '#4a5e8a'],
+  ['Shahid Minar', -1, 21, '#eeeeee'], ['Doyel Chattar', 12, 9, '#6b4a9e'], ['Curzon Hall', 20, 18, '#a8432f'],
+  ['Shahbag', 1, -25, '#777777'], ['Rokeya Hall', -1, -13, '#31456e'], ['Business Studies', -19, -2, '#c7604a'],
+  ['Muhsin Hall', -22, 2, '#31456e'], ['Dhaka Medical', 9, 23, '#777777'], ['Shahidullah Hall', 24, 26, '#31456e'], ['Smriti Shoudho', -19, -24, '#dddddd']];
+const placeholders = new Map();
+for (const [name, x, z, c] of PLACES) {
+  const placeholder = box(world, x, 1.25, z, 5, 2.5, 3, c);
+  placeholders.set(name.toLowerCase().replaceAll(' ', '-') + '.glb', { placeholder, x, z });
+  const l = textSprite(name, 7, 56, '#fff');
+  l.position.set(x, 3.6, z);
   world.add(l);
+}
+box(world, 22, 0.02, -15, 11, 0.02, 18, '#3f7f3c'); // Suhrawardy Udyan
+for (const z of [-19, -8, 6, 17]) box(world, 0, 0.03, z, 56, 0.02, 1.6, '#c9bfa5'); // rasta
+box(world, 3, 0.035, 0, 1.6, 0.02, 56, '#c9bfa5');
+for (const [x, z] of [[-17, -2], [-20, 22], [8, 23], [19, -20], [24, -12], [18, -10], [25, -20], [-22, -20]]) tree(world, x, z);
+
+// .glb model thakle box er jaygay boshbe
+for (const [file, spot] of placeholders) {
+  const size = file === 'smriti-shoudho.glb' ? 10 : 6;
+  addModel(world, file, size, spot.x, null, spot.z).then((m) => m && world.remove(spot.placeholder));
+}
+addModel(world, 'bridge.glb', 10, 14, null, 26);
+for (const [x, z, t] of [[-12, 6, 1.57], [6, -8, -1.57]]) addModel(world, 'rickshaw.glb', 2.6, x, null, z, t);
+for (const [x, z, t] of [[14, 6, -1.57], [-6, -19, 1.57]]) addModel(world, 'cng.glb', 2.8, x, null, z, t);
+for (const [x, z] of [[-24, 20], [24, 4], [-15, -12]]) addModel(world, 'trees.glb', 7, x, null, z);
+
+const map = $('map'), pen = map.getContext('2d');
+map.onclick = () => map.classList.toggle('big');
+function drawMap() {
+  const at = (v) => (v + 28) * (map.width / 56);
+  pen.fillStyle = '#e9e3cf';
+  pen.fillRect(0, 0, map.width, map.height);
+  pen.fillStyle = '#9fcf8a';
+  pen.fillRect(at(16.5), at(-24), at(27.5) - at(16.5), at(-6) - at(-24));
+  const big = map.classList.contains('big');
+  pen.fillStyle = '#ffffff'; // rasta
+  for (const z of [-19, -8, 6, 17]) pen.fillRect(0, at(z) - 4, map.width, 8);
+  pen.fillRect(at(3) - 4, 0, 8, map.height);
+  pen.font = 'bold 13px system-ui';
+  pen.textAlign = 'center';
+  for (const [name, x, z, c] of PLACES) {
+    pen.fillStyle = c === '#eeeeee' ? '#a02020' : c;
+    pen.fillRect(at(x) - 9, at(z) - 6, 18, 12);
+    if (big) { pen.fillStyle = '#1d2a44'; pen.fillText(name, Math.max(pen.measureText(name).width / 2 + 3, Math.min(map.width - pen.measureText(name).width / 2 - 3, at(x))), at(z) + 19); }
+  }
+  if (big) { pen.fillStyle = '#1f5a1f'; pen.fillText('Suhrawardy Udyan', at(19), at(-15)); }
+  for (const [p, c] of [...[...others.values()].map((o) => [o, '#7b5bd6']), [player, '#ff5a1f']]) {
+    pen.beginPath();
+    pen.arc(at(p.position.x), at(p.position.z), big ? 7 : 11, 0, 7);
+    pen.fillStyle = c;
+    pen.fill();
+    pen.lineWidth = 3;
+    pen.strokeStyle = '#fff';
+    pen.stroke();
+  }
 }
 let playing = false, ws = null, player = null, myId = null, timer = 0;
 const others = new Map();
@@ -449,6 +526,7 @@ renderer.setAnimationLoop(() => {
     send({ t: 'move', x: player.position.x, z: player.position.z });
     $('status').textContent = 'Online: ' + (others.size + 1) + ' jon';
   }
+  drawMap();
   renderer.render(world, camera);
 });
 
