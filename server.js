@@ -72,7 +72,7 @@ async function profile(u) {
   const friends = [];
   for (const id of u.data.friends) {
     const f = await find('id', id);
-    if (f) friends.push({ id, name: f.data.name });
+    if (f) friends.push({ id, name: f.data.name, online: players.has(id) });
   }
   const { name, level, coins, char, outfit, owned, daily } = fill(u.data);
   return { id: u.id, name, level, coins, char, outfit, owned, dailyReady: daily !== today(), friends };
