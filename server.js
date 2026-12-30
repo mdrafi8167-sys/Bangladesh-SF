@@ -77,7 +77,7 @@ async function profile(u) {
   const { name, level, coins, char, outfit, owned, daily } = fill(u.data);
   return { id: u.id, name, level, coins, char, outfit, owned, dailyReady: daily !== today(), friends };
 }
-const SHOP = { classic: 0, red: 200, green: 200, white: 300, black: 400 }; // outfit: dam
+const SHOP = { classic: 0, red: 200, green: 200, white: 300, black: 400, jacket: 500 }; // outfit: dam
 const today = () => new Date().toISOString().slice(0, 10);
 function fill(d) {
   d.char ||= 'male'; d.outfit ||= 'classic'; d.owned ||= ['classic'];
@@ -160,9 +160,15 @@ function reply(res, code, obj) {
   res.writeHead(code, { 'Content-Type': 'application/json' });
   res.end(JSON.stringify(obj));
 }
+// repo root er .glb file gulo (naam choto hater, space chara)
+const models = fs.readdirSync(__dirname).filter((f) => /^[a-z0-9-]+\.glb$/.test(f));
 const server = http.createServer((req, res) => {
   const url = req.url.split('?')[0];
-  if (url === '/api/config') return reply(res, 200, { google: GOOGLE_CLIENT_ID || null, facebook: FACEBOOK_APP_ID || null });
+  if (url === '/api/config') return reply(res, 200, { google: GOOGLE_CLIENT_ID || null, facebook: FACEBOOK_APP_ID || null, models });
+  if (models.includes(url.slice(1))) {
+    res.writeHead(200, { 'Content-Type': 'model/gltf-binary' });
+    return fs.createReadStream(path.join(__dirname, url.slice(1))).pipe(res);
+  }
   if (req.method === 'POST' && Object.hasOwn(routes, url)) {
     let body = '';
     req.on('data', (d) => { body += d; if (body.length > 8000) req.destroy(); });
