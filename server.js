@@ -113,6 +113,7 @@ async function accept(u, f) {
     await update(me);
   }
 }
+const SNACKS = { cola: 10, coffee: 50, cha: 10, cigarette: 20 };
 const routes = {
   async '/api/login'(b) {
     const who = await identify(b.provider, b.credential, b.name && cleanName(b.name));
@@ -141,6 +142,24 @@ const routes = {
     u.data.coins -= SHOP[b.item];
     u.data.owned.push(b.item);
     return save(u);
+  },
+  async '/api/snack'(b) { // dokan theke khabar
+    const { id } = await auth(b);
+    if (!Object.hasOwn(SNACKS, b.item)) throw new Error('Item nai');
+    let u;
+    await queue(async () => {
+      u = await find('id', id);
+      if (fill(u.data).coins < SNACKS[b.item]) throw new Error('Taka kom');
+      u.data.coins -= SNACKS[b.item];
+      await update(u);
+    });
+    const p = players.get(id);
+    if (p) { // 30 second hate thakbe, move er sathe sobai pabe
+      const until = Date.now() + 30000;
+      Object.assign(p, { item: b.item, until });
+      setTimeout(() => { const q = players.get(id); if (q?.until === until) q.item = null; }, 30000);
+    }
+    return { profile: await profile(u) };
   },
   async '/api/equip'(b) {
     const u = await auth(b);
