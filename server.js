@@ -69,6 +69,11 @@ async function identify(provider, credential, name) {
   throw new Error('Ei login ekhono chalu na');
 }
 async function profile(u) {
+  const requests = [];
+  for (const id of fill(u.data).requests) {
+    const f = await find('id', id);
+    if (f) requests.push({ id, name: f.data.name });
+  }
   const friends = [];
   for (const id of u.data.friends) {
     const f = await find('id', id);
@@ -81,12 +86,12 @@ async function profile(u) {
   const sender = inv && inv.until > Date.now() ? await find('id', inv.from) : null;
   const invite = sender && { from: sender.id, name: sender.data.name };
   const wait = Math.max(0, Math.ceil(((u.data.cooldown || 0) - Date.now()) / 1000));
-  return { id: u.id, name, level, coins, char, outfit, owned, dailyReady: daily !== today(), friends, duo, invite, wait };
+  return { requests, id: u.id, name, level, coins, char, outfit, owned, dailyReady: daily !== today(), friends, duo, invite, wait };
 }
 const SHOP = { classic: 0, red: 200, green: 200, white: 300, black: 400, jacket: 0, dress: 0 }; // outfit: dam
 const today = () => new Date().toISOString().slice(0, 10);
 function fill(d) {
-  d.char ||= 'male'; d.outfit ||= 'classic'; d.owned ||= ['classic'];
+  d.requests ||= []; d.char ||= 'male'; d.outfit ||= 'classic'; d.owned ||= ['classic'];
   for (const item of ['jacket', 'dress']) if (!d.owned.includes(item)) d.owned.push(item); // free
   return d;
 }
@@ -101,6 +106,13 @@ async function save(u) {
   return { profile: await profile(u) };
 }
 
+async function accept(u, f) {
+  for (const [me, other] of [[u, f], [f, u]]) {
+    me.data.requests = me.data.requests.filter((x) => x !== other.id);
+    if (!me.data.friends.includes(other.id)) me.data.friends.push(other.id);
+    await update(me);
+  }
+}
 const routes = {
   async '/api/login'(b) {
     const who = await identify(b.provider, b.credential, b.name && cleanName(b.name));
@@ -159,13 +171,33 @@ const routes = {
     return { profile: await profile(u) };
   },
   async '/api/friend'(b) {
-    const u = await find('token', hash(b.token));
-    if (!u) throw new Error('Abar login koro');
-    const f = await find('id', String(b.id));
-    if (!f || f.id === u.id) throw new Error('Ei ID pawa jay nai');
-    if (!u.data.friends.includes(f.id) && u.data.friends.length < 100) u.data.friends.push(f.id);
-    await update(u);
-    return { profile: await profile(u) };
+    const { id } = await auth(b);
+    let text = '';
+    await queue(async () => {
+      const u = await find('id', id), f = await find('id', String(b.id));
+      if (!f || f.id === id) return (text = 'Ei ID pawa jay nai');
+      fill(u.data); fill(f.data);
+      if (u.data.friends.includes(f.id) && f.data.friends.includes(id)) return (text = 'Age theke bondhu');
+      if (u.data.requests.includes(f.id)) return accept(u, f);
+      if (!f.data.requests.includes(id) && f.data.requests.length < 30) {
+        f.data.requests.push(id);
+        await update(f);
+        sendTo(f.id, { t: 'note', text: u.data.name + ' friend request pathiyeche' });
+      }
+      text = 'Request gelo';
+    });
+    return { profile: await profile(await find('id', id)), note: text };
+  },
+  async '/api/friendReply'(b) {
+    const { id } = await auth(b);
+    await queue(async () => {
+      const u = await find('id', id), f = await find('id', String(b.id));
+      if (!f || !fill(u.data).requests.includes(f.id)) return;
+      if (b.ok === true) { fill(f.data); return accept(u, f); }
+      u.data.requests = u.data.requests.filter((x) => x !== f.id);
+      await update(u);
+    });
+    return { profile: await profile(await find('id', id)) };
   },
 };
 
@@ -276,12 +308,28 @@ async function duoUnlink(id) {
     await duoState(u.id);
   }
 }
-const wss = new WebSocketServer({ server, maxPayload: 512 });
+const wss = new WebSocketServer({ server, maxPayload: 16384 });
 function broadcast(msg, except) {
   const text = JSON.stringify(msg);
   for (const c of wss.clients) if (c !== except && c.readyState === WebSocket.OPEN) c.send(text);
 }
-const clamp = (v) => Math.max(-28, Math.min(28, v));
+const clamp = (v) => Math.max(-58, Math.min(58, v));
+
+// ---------- Gari: ek garite ek driver ----------
+const vehicles = [
+  { id: 'r1', type: 'rickshaw', x: -10, z: 6, r: 1.57 }, { id: 'r2', type: 'rickshaw', x: 8, z: -8, r: -1.57 },
+  { id: 'c1', type: 'cng', x: 14, z: 6, r: -1.57 }, { id: 'c2', type: 'cng', x: -6, z: -19, r: 1.57 },
+].map((v) => ({ ...v, driver: null }));
+const sendVehicles = () => broadcast({ t: 'veh', list: vehicles });
+function leaveVehicle(id) {
+  for (const v of vehicles) {
+    if (v.driver !== id) continue;
+    const f = v.type === 'cng' ? 0.9 : 0.7; // driver er theke gari ektu samne
+    v.x += Math.sin(v.r) * f;
+    v.z += Math.cos(v.r) * f;
+    v.driver = null;
+  }
+}
 
 wss.on('connection', async (ws, req) => {
   ws.on('error', () => {});
@@ -294,20 +342,49 @@ wss.on('connection', async (ws, req) => {
   const { char, outfit } = fill(u.data);
   players.set(id, { x: 0, z: 0, char, outfit, name: u.data.name, duo: u.data.duo || null });
   sockets.set(id, ws);
-  ws.send(JSON.stringify({ t: 'welcome', id, players: Object.fromEntries(players) }));
+  const ice = [{ urls: 'stun:stun.l.google.com:19302' }];
+  if (process.env.TURN_URL) ice.push({ urls: process.env.TURN_URL, username: process.env.TURN_USER, credential: process.env.TURN_PASS });
+  ws.send(JSON.stringify({ t: 'welcome', id, players: Object.fromEntries(players), vehicles, ice }));
   broadcast({ t: 'move', id, ...players.get(id) }, ws);
   queue(() => duoState(id));
 
-  let count = 0;
-  const timer = setInterval(() => (count = 0), 1000);
+  let count = 0, signals = 0;
+  const timer = setInterval(() => (count = signals = 0), 1000);
   ws.on('message', (data) => {
-    if (++count > 30) return;
     let m;
     try { m = JSON.parse(data); } catch { return; }
     if (!m) return;
+    // voice er signal: shudhu jara mic join koreche tader moddhe
+    if (m.t === 'rtc') {
+      const to = String(m.to);
+      if (++signals <= 200 && players.get(id)?.voice && players.get(to)?.voice) sendTo(to, { t: 'rtc', from: id, data: m.data });
+      return;
+    }
+    if (++count > 30) return;
+    if (m.t === 'voice') {
+      const p = players.get(id);
+      if (!p || p.voice) return;
+      const peers = [...players].filter(([, o]) => o.voice).map(([k]) => k);
+      p.voice = true;
+      return sendTo(id, { t: 'voice', peers }); // notun jon-i call shuru kore
+    }
+    if (m.t === 'board') {
+      const v = vehicles.find((x) => x.id === m.v), p = players.get(id);
+      if (!v || v.driver || !p || Math.hypot(v.x - p.x, v.z - p.z) > 8) return;
+      leaveVehicle(id);
+      v.driver = id;
+      return sendVehicles();
+    }
+    if (m.t === 'unboard') { leaveVehicle(id); return sendVehicles(); }
+    if (m.t === 'ball' && [m.x, m.z, m.vx, m.vz].every(Number.isFinite)) {
+      return broadcast({ t: 'ball', x: clamp(m.x), z: clamp(m.z), vx: m.vx, vz: m.vz }, ws);
+    }
     if (m.t === 'move' && Number.isFinite(m.x) && Number.isFinite(m.z)) {
-      const p = { ...players.get(id), x: clamp(m.x), z: clamp(m.z) };
+      const p = { ...players.get(id), x: clamp(m.x), z: clamp(m.z),
+        r: Number.isFinite(m.r) ? m.r : 0, pose: ['sit', 'swing', 'ride'].includes(m.pose) ? m.pose : null };
       players.set(id, p);
+      const v = vehicles.find((x) => x.driver === id);
+      if (v) { v.x = p.x; v.z = p.z; v.r = p.r; }
       broadcast({ t: 'move', id, ...p }, ws);
     } else if (m.t === 'emote' && ['smile', 'laugh', 'wink', 'wave', 'cheer', 'dance', 'jump'].includes(m.e)) {
       broadcast({ t: 'emote', id, e: m.e }, ws);
@@ -328,6 +405,8 @@ wss.on('connection', async (ws, req) => {
   });
   ws.on('close', () => {
     clearInterval(timer);
+    leaveVehicle(id);
+    sendVehicles();
     players.delete(id);
     sockets.delete(id);
     invites.delete(id);
