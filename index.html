@@ -86,6 +86,12 @@ button{font:inherit;font-weight:700;border:0;border-radius:12px;min-height:44px;
 #knob{position:absolute;left:36px;top:36px;width:48px;height:48px;border-radius:50%;background:rgba(255,255,255,.75)}
 #gpanel{left:50%;top:50%;transform:translate(-50%,-50%);width:min(300px,80vw);max-height:80vh;overflow:auto;z-index:5}
 @media (orientation:portrait){#pair{top:136px}#emotes{bottom:176px}#game #bag{right:8px;top:120px}#game #gear{right:8px;top:172px}#game #help{right:8px;top:224px}}
+#game button#mic{left:8px;top:142px;flex-direction:column;width:52px;height:52px}
+#game #mic svg{width:52%;height:52%}#mic small{font-size:9px;line-height:1}
+#game button#mic[data-mode="all"]{background:#1f8a4d}#game button#mic[data-mode="team"]{background:#2b6cb0}
+#game button#friendBtn{left:66px;top:145px}
+#act{position:fixed;left:50%;bottom:66px;transform:translateX(-50%);background:#e3a12b;border:2px solid #ffe9a8;border-radius:24px;padding:6px 20px;white-space:nowrap;z-index:2}
+@media (orientation:portrait){#act{bottom:236px}}
 </style>
 </head>
 <body>
@@ -107,7 +113,7 @@ button{font:inherit;font-weight:700;border:0;border-radius:12px;min-height:44px;
 <button id="fbbtn" hidden>Facebook diye login</button>
 <div id="err" role="alert"></div>
 </div>
-<div id="game" hidden><div class="box" id="status">Loading...</div><button id="back">Home</button><div class="box" id="pair"></div><button id="hello" class="ic" aria-label="Hello"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 13V6a1.500 1.500 0 0 1 3 0v5V4.500a1.500 1.500 0 0 1 3 0V11V6a1.500 1.500 0 0 1 3 0v8c0 4-2 7-6 7-3 0-4-2-7-7 0-2 2-2 4 1z"/></svg></button><div class="box" id="hud"><div id="hudav"></div><div><b id="hudname"></b><i class="bar g"></i><i class="bar c"></i><span class="lv">Lv. <span id="hudlv">1</span></span></div></div><button class="ic" id="bag" aria-label="Bag"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9a6 6 0 0 1 12 0v11H6zM9 4V3h6v1M9 13h6v4H9z"/></svg></button><button class="ic" id="gear" aria-label="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></svg></button><button class="ic" id="help" aria-label="Help"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 9a3 3 0 1 1 4.500 2.600c-1 .600-1.500 1.200-1.500 2.400M12 18v.100"/></svg></button><button class="ic" id="chat" aria-label="Chat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h13v9H9l-4 3v-3H3zM19 9h2v9h-2v3l-4-3h-5"/></svg></button><button class="ic" id="jump" aria-label="Jump"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 5a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM6 9l5-2 4 3 4 0M11 7l-1 7 6 2-1 6M10 14l-5 3"/></svg></button><button class="ic" id="run" aria-label="Run"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM8 9l5-2 3 4 4 1M13 7l-3 7 5 3 0 5M10 14l-3 4-4 0M2 8h4M2 12h3"/></svg></button><div id="emotes"><button class="em" id="e-smile" aria-label="Smile"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM8 14c2 3 6 3 8 0M9 9v1M15 9v1"/></svg></button><button class="em" id="e-laugh" aria-label="Laugh"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM7.5 13h9c-1 5-8 5-9 0zM8 9l2 1M16 9l-2 1"/></svg></button><button class="em" id="e-wink" aria-label="Wink"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM8 14c2 3 6 3 8 0M9 9v1M14 9.500h2"/></svg></button><button class="em" id="e-wave" aria-label="Wave"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 13V6a1.500 1.500 0 0 1 3 0v5V4.500a1.500 1.500 0 0 1 3 0V11V6a1.500 1.500 0 0 1 3 0v8c0 4-2 7-6 7-3 0-4-2-7-7 0-2 2-2 4 1z"/></svg></button><button class="em" id="e-cheer" aria-label="Cheer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM6 5l3 5h6l3-5M10 10v11M14 10v11"/></svg></button><button class="em" id="e-dance" aria-label="Dance"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 6a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM5 9l5 0 3 1 2 4 4 0M10 10l1 6-4 5M11 16l4 2v4"/></svg></button></div><div id="stick" aria-hidden="true"><span>▲</span><span>▼</span><span>◀</span><span>▶</span><i id="knob"></i></div><div class="box" id="gpanel" hidden></div><div id="north" aria-hidden="true">N</div><button id="duo" aria-label="Duo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7-4.4-9-8.6C1.600 8 3.800 5 7 5c2 0 3.800 1.200 5 3 1.200-1.800 3-3 5-3 3.200 0 5.400 3 4 6.400-2 4.200-9 8.600-9 8.600z"/></svg>Duo</button><div class="box" id="duopanel" hidden></div><div class="box" id="invite" hidden></div><div class="box" id="toast" hidden></div><canvas id="map" width="448" height="448" aria-label="DU map, boro korte chapo"></canvas></div>
+<div id="game" hidden><div class="box" id="status">Loading...</div><button id="back">Home</button><div class="box" id="pair"></div><button class="ic" id="mic" data-mode="off" aria-label="Mic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM6 11a6 6 0 0 0 12 0M12 17v4M9 21h6"/></svg><small id="miclabel">Off</small></button><button class="ic" id="friendBtn" aria-label="Friends"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20a6.5 6.5 0 0 1 13 0M19 7v6M16 10h6"/></svg></button><button id="act" hidden></button><button id="hello" class="ic" aria-label="Hello"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 13V6a1.500 1.500 0 0 1 3 0v5V4.500a1.500 1.500 0 0 1 3 0V11V6a1.500 1.500 0 0 1 3 0v8c0 4-2 7-6 7-3 0-4-2-7-7 0-2 2-2 4 1z"/></svg></button><div class="box" id="hud"><div id="hudav"></div><div><b id="hudname"></b><i class="bar g"></i><i class="bar c"></i><span class="lv">Lv. <span id="hudlv">1</span></span></div></div><button class="ic" id="bag" aria-label="Bag"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9a6 6 0 0 1 12 0v11H6zM9 4V3h6v1M9 13h6v4H9z"/></svg></button><button class="ic" id="gear" aria-label="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></svg></button><button class="ic" id="help" aria-label="Help"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 9a3 3 0 1 1 4.500 2.600c-1 .600-1.500 1.200-1.500 2.400M12 18v.100"/></svg></button><button class="ic" id="chat" aria-label="Chat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h13v9H9l-4 3v-3H3zM19 9h2v9h-2v3l-4-3h-5"/></svg></button><button class="ic" id="jump" aria-label="Jump"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 5a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM6 9l5-2 4 3 4 0M11 7l-1 7 6 2-1 6M10 14l-5 3"/></svg></button><button class="ic" id="run" aria-label="Run"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM8 9l5-2 3 4 4 1M13 7l-3 7 5 3 0 5M10 14l-3 4-4 0M2 8h4M2 12h3"/></svg></button><div id="emotes"><button class="em" id="e-smile" aria-label="Smile"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM8 14c2 3 6 3 8 0M9 9v1M15 9v1"/></svg></button><button class="em" id="e-laugh" aria-label="Laugh"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM7.5 13h9c-1 5-8 5-9 0zM8 9l2 1M16 9l-2 1"/></svg></button><button class="em" id="e-wink" aria-label="Wink"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM8 14c2 3 6 3 8 0M9 9v1M14 9.500h2"/></svg></button><button class="em" id="e-wave" aria-label="Wave"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 13V6a1.500 1.500 0 0 1 3 0v5V4.500a1.500 1.500 0 0 1 3 0V11V6a1.500 1.500 0 0 1 3 0v8c0 4-2 7-6 7-3 0-4-2-7-7 0-2 2-2 4 1z"/></svg></button><button class="em" id="e-cheer" aria-label="Cheer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM6 5l3 5h6l3-5M10 10v11M14 10v11"/></svg></button><button class="em" id="e-dance" aria-label="Dance"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 6a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM5 9l5 0 3 1 2 4 4 0M10 10l1 6-4 5M11 16l4 2v4"/></svg></button></div><div id="stick" aria-hidden="true"><span>▲</span><span>▼</span><span>◀</span><span>▶</span><i id="knob"></i></div><div class="box" id="gpanel" hidden></div><div id="north" aria-hidden="true">N</div><button id="duo" aria-label="Duo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7-4.4-9-8.6C1.600 8 3.800 5 7 5c2 0 3.800 1.200 5 3 1.200-1.800 3-3 5-3 3.200 0 5.400 3 4 6.400-2 4.200-9 8.600-9 8.600z"/></svg>Duo</button><div class="box" id="duopanel" hidden></div><div class="box" id="invite" hidden></div><div class="box" id="toast" hidden></div><canvas id="map" width="448" height="448" aria-label="DU map, boro korte chapo"></canvas></div>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
 <script type="module">
 import * as THREE from 'three';
@@ -168,31 +174,6 @@ function textSprite(text, w, size, color) {
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c) }));
   s.scale.set(w, w * 160 / 512, 1);
   return s;
-}
-// Curzon Hall er moto lal dalan
-function hall(s, x, z) {
-  const g = new THREE.Group();
-  g.position.set(x, 0, z);
-  box(g, 0, 2.6, 0, 18, 5.2, 3, '#a8432f');
-  box(g, 0, 5.3, 0, 18.4, 0.25, 3.3, '#f0dcc0');
-  box(g, 0, 2.7, 0.1, 18.2, 0.2, 3.1, '#f0dcc0');
-  for (let i = -8; i <= 8; i += 1.6) for (const y of [1.2, 3.8]) {
-    box(g, i, y, 1.52, 0.8, 1.4, 0.05, '#4a1f18');
-    mesh(g, new THREE.CircleGeometry(0.4, 12, 0, Math.PI), '#4a1f18', i, y + 0.7, 1.55);
-  }
-  box(g, 0, 3.6, 0.4, 4, 7.2, 3, '#b54c35');
-  box(g, 0, 2, 1.95, 1.8, 3.4, 0.05, '#4a1f18');
-  for (const [tx, h] of [[-9, 6], [-2, 7.6], [2, 7.6], [9, 6]]) {
-    tube(g, tx, h / 2, 1.5, 0.45, h, '#a8432f');
-    ball(g, tx, h, 1.5, 0.6, '#e9cfa8');
-  }
-  ball(g, 0, 7.4, 0, 1.3, '#c7604a');
-  for (const dx of [-7, -5, -3, 3, 5, 7]) { // chhoto chhatri
-    tube(g, dx, 5.8, 0.6, 0.3, 0.8, '#b54c35');
-    ball(g, dx, 6.3, 0.6, 0.42, '#d98a68');
-  }
-  for (const dx of [-1.2, 1.2]) { tube(g, dx, 7.6, 1.5, 0.25, 1.2, '#a8432f'); ball(g, dx, 8.3, 1.5, 0.35, '#e9cfa8'); }
-  s.add(g);
 }
 function tree(s, x, z) {
   tube(s, x, 1.4, z, 0.25, 2.8, '#7a5134');
@@ -358,6 +339,18 @@ function locomote(p, speed, dt) {
     bend(elbow, -(0.12 + move * 0.2 + run * 1.2));
   });
   rig.body.rotation.x = run * 0.2; // dorale samne jhuke
+  const pose = p.userData.pose;
+  if (pose) { // bosha, dolna, gari
+    rig.legs.forEach(({ hip, knee }) => { bend(hip, -1.45); bend(knee, pose === 'swing' ? 0.9 : 1.45); });
+    rig.arms.forEach(({ shoulder, elbow }) => {
+      bend(shoulder, pose === 'sit' ? -0.25 : -0.9);
+      bend(elbow, pose === 'sit' ? -0.9 : -0.5);
+    });
+    rig.body.rotation.x = pose === 'ride' ? 0.12 : 0;
+    rig.body.rotation.z = 0;
+    rig.body.position.y = (p.userData.seat || 0.8) / p.scale.y - 0.92;
+    return;
+  }
   rig.body.rotation.z = sin * move * 0.025;
   rig.body.position.y = Math.abs(cos) * move * (0.05 + 0.07 * run) + Math.sin(t * 2) * 0.008 * (1 - move); // nishash
 }
@@ -369,17 +362,25 @@ const turnTo = (p, angle, dt) => {
 function follow(p, dt) {
   const goal = p.userData.goal;
   if (!goal) return;
+  const still = Math.hypot(goal.x - p.position.x, goal.z - p.position.z) < 0.15;
+  if (p.userData.pose || still) turnTo(p, goal.r || 0, dt);
   const dx = goal.x - p.position.x, dz = goal.z - p.position.z, k = Math.min(1, dt * 10);
   const speed = (Math.hypot(dx, dz) * k) / Math.max(dt, 0.001);
   p.position.x += dx * k;
   p.position.z += dz * k;
-  if (speed > 0.3) turnTo(p, Math.atan2(dx, dz), dt);
+  if (speed > 0.3 && !p.userData.pose) turnTo(p, Math.atan2(dx, dz), dt);
   locomote(p, speed > 0.3 ? speed : 0, dt);
+}
+
+const SCALE = 1.35; // game e character boro
+function actor(char, outfit) {
+  const p = character(char, outfit);
+  p.scale.setScalar(SCALE);
+  return p;
 }
 
 // Home scene
 const home = newScene();
-hall(home, 0, -12);
 for (const [x, z] of [[-9, -3], [9, -3], [-12, -9], [12, -9], [-6.5, 2], [7, 3]]) tree(home, x, z);
 box(home, 0, 0.01, 0, 3, 0.02, 24, '#b9745a');
 box(home, 0, 0.02, -3, 22, 0.02, 1.4, '#b9745a');
@@ -403,6 +404,7 @@ function setHero(p) {
   if (hero) home.remove(hero);
   hero = character(p.char, p.outfit);
   hero.position.z = 3.2;
+  hero.scale.setScalar(1.18);
   home.add(hero);
 }
 setHero({ char: 'male', outfit: 'classic' });
@@ -445,6 +447,9 @@ function show(p) {
     return d;
   }));
   if (!p.friends.length) $('friends').append(el('div', 'Add Friends chepe ID dao'));
+  for (const r of p.requests) $('friends').append(el('div', r.name + ' friend hote chay'),
+    row('', 'Accept', () => friendAct('/api/friendReply', { id: r.id, ok: true })),
+    row('', 'Na', () => friendAct('/api/friendReply', { id: r.id, ok: false })));
   setHero(p);
   $('bDuo').classList.toggle('alert', !!p.invite);
   showPair(p.duo);
@@ -464,6 +469,26 @@ function row(text, label, onclick) {
   return d;
 }
 let viewing = null, duoNote = '';
+async function friendAct(url, data) {
+  try {
+    const j = await api(url, { token, ...data });
+    show(j.profile);
+    if (j.note) (playing ? toast : alert)(j.note);
+    if (playing && !$('gpanel').hidden) friendsWindow();
+  } catch (e) { alert(e.message); }
+}
+function friendsWindow() {
+  const rows = [];
+  for (const r of me.requests) rows.push(el('div', r.name + ' friend hote chay'),
+    row('', 'Accept', () => friendAct('/api/friendReply', { id: r.id, ok: true })),
+    row('', 'Na', () => friendAct('/api/friendReply', { id: r.id, ok: false })));
+  for (const [id, p] of others) {
+    const has = me.friends.some((f) => f.id === id);
+    rows.push(row(p.userData.name || id, has ? 'Friend' : 'Add', has ? null : () => friendAct('/api/friend', { id })));
+  }
+  if (!rows.length) rows.push(el('div', 'Ekhon onno kono player online nai'));
+  gameWindow('Friends', rows);
+}
 function showPair(partner) {
   $('pair').textContent = partner ? me.name + ' × ' + partner.name : me.name;
 }
@@ -554,13 +579,13 @@ $('bDuo').onclick = () => { if (me) { duoNote = ''; openPanel('Duo'); } };
 $('me').onclick = () => { if (me) { viewing = null; openPanel('Profile'); } };
 // invite ashlo kina dekhte 5 second por por
 setInterval(() => {
-  if (token && me && !playing && !document.hidden) api('/api/me', { token }).then((j) => show(j.profile)).catch(() => {});
+  if (token && me && !document.hidden) api('/api/me', { token }).then((j) => show(j.profile)).catch(() => {});
 }, 5000);
 $('daily').onclick = () => act('/api/daily');
 $('add').onclick = () => {
   $('friends').hidden = false;
   const id = prompt('Bondhur 8 digit ID');
-  if (id) act('/api/friend', { id: id.trim() });
+  if (id) friendAct('/api/friend', { id: id.trim() });
 };
 
 // ---------- Login ----------
@@ -600,33 +625,23 @@ const PLACES = [['Charukola', 8, -22, '#a8432f'], ['TSC', 8, -11, '#d8c9a3'], ['
   ['Shahid Minar', -1, 21, '#eeeeee'], ['Doyel Chattar', 12, 9, '#6b4a9e'], ['Curzon Hall', 20, 18, '#a8432f'],
   ['Shahbag', 1, -25, '#777777'], ['Rokeya Hall', -1, -13, '#31456e'], ['Business Studies', -19, -2, '#c7604a'],
   ['Muhsin Hall', -22, 2, '#31456e'], ['Dhaka Medical', 9, 23, '#777777'], ['Shahidullah Hall', 24, 26, '#31456e'], ['Smriti Shoudho', -19, -24, '#dddddd']];
-const placeholders = new Map();
-for (const [name, x, z, c] of PLACES) {
-  const placeholder = box(world, x, 1.25, z, 5, 2.5, 3, c);
-  placeholders.set(name.toLowerCase().replaceAll(' ', '-') + '.glb', { placeholder, x, z });
-  const l = textSprite(name, 7, 56, '#fff');
-  l.position.set(x, 3.6, z);
-  world.add(l);
-}
 box(world, 22, 0.02, -15, 11, 0.02, 18, '#3f7f3c'); // Suhrawardy Udyan
 for (const z of [-19, -8, 6, 17]) box(world, 0, 0.03, z, 56, 0.02, 1.6, '#c9bfa5'); // rasta
 box(world, 3, 0.035, 0, 1.6, 0.02, 56, '#c9bfa5');
 for (const [x, z] of [[-17, -2], [-20, 22], [8, 23], [19, -20], [24, -12], [18, -10], [25, -20], [-22, -20]]) tree(world, x, z);
 
 // .glb model thakle box er jaygay boshbe
-for (const [file, spot] of placeholders) {
-  const size = file === 'smriti-shoudho.glb' ? 10 : 6;
-  addModel(world, file, size, spot.x, null, spot.z).then((m) => m && world.remove(spot.placeholder));
+for (const [name, x, z] of PLACES) { // jayga r naam e .glb thakle oikhane boshbe
+  const file = name.toLowerCase().replaceAll(' ', '-') + '.glb';
+  addModel(world, file, file === 'smriti-shoudho.glb' ? 26 : 16, x, null, z);
 }
-addModel(world, 'bridge.glb', 10, 14, null, 26);
-for (const [x, z, t] of [[-12, 6, 1.57], [6, -8, -1.57]]) addModel(world, 'rickshaw.glb', 2.6, x, null, z, t);
-for (const [x, z, t] of [[14, 6, -1.57], [-6, -19, 1.57]]) addModel(world, 'cng.glb', 2.8, x, null, z, t);
-for (const [x, z] of [[-24, 20], [24, 4], [-15, -12]]) addModel(world, 'trees.glb', 7, x, null, z);
+addModel(world, 'bridge.glb', 24, 14, null, 26);
+for (const [x, z] of [[-24, 20], [24, 4], [-15, -12]]) addModel(world, 'trees.glb', 16, x, null, z);
 
 const map = $('map'), pen = map.getContext('2d');
 map.onclick = () => map.classList.toggle('big');
 function drawMap() {
-  const at = (v) => (v + 28) * (map.width / 56);
+  const at = (v) => (v + 60) * (map.width / 120);
   const big = map.classList.contains('big');
   pen.setTransform(1, 0, 0, 1, 0, 0);
   pen.fillStyle = '#e9e3cf';
@@ -634,6 +649,12 @@ function drawMap() {
   if (!big) pen.setTransform(2, 0, 0, 2, map.width / 2 - 2 * at(player.position.x), map.height / 2 - 2 * at(player.position.z));
   pen.fillStyle = '#9fcf8a';
   pen.fillRect(at(16.5), at(-24), at(27.5) - at(16.5), at(-6) - at(-24));
+  pen.fillStyle = '#4c9a36'; // park
+  pen.fillRect(at(-56), at(-23), at(-34) - at(-56), at(23) - at(-23));
+  pen.fillStyle = '#2f86b8'; // lake
+  pen.beginPath();
+  pen.arc(at(44), at(2), at(12) - at(0), 0, 7);
+  pen.fill();
   pen.fillStyle = '#ffffff'; // rasta
   for (const z of [-19, -8, 6, 17]) pen.fillRect(0, at(z) - 4, map.width, 8);
   pen.fillRect(at(3) - 4, 0, 8, map.height);
@@ -642,9 +663,7 @@ function drawMap() {
   for (const [name, x, z, c] of PLACES) {
     pen.fillStyle = c === '#eeeeee' ? '#a02020' : c;
     pen.fillRect(at(x) - 9, at(z) - 6, 18, 12);
-    if (big) { pen.fillStyle = '#1d2a44'; pen.fillText(name, Math.max(pen.measureText(name).width / 2 + 3, Math.min(map.width - pen.measureText(name).width / 2 - 3, at(x))), at(z) + 19); }
   }
-  if (big) { pen.fillStyle = '#1f5a1f'; pen.fillText('Suhrawardy Udyan', at(19), at(-15)); }
   for (const [p, c] of [...[...others.values()].map((o) => [o, '#7b5bd6']), [player, '#ff5a1f']]) {
     pen.beginPath();
     pen.arc(at(p.position.x), at(p.position.z), big ? 7 : 11, 0, 7);
@@ -657,6 +676,300 @@ function drawMap() {
 }
 let playing = false, ws = null, player = null, myId = null, timer = 0;
 const others = new Map();
+
+// boro elaka
+const ground = world.children.find((o) => o.geometry?.type === 'BoxGeometry' && o.geometry.parameters.width === 80);
+ground.scale.set(1.75, 1, 1.75);
+const grassCanvas = document.createElement('canvas');
+grassCanvas.width = grassCanvas.height = 128;
+{
+  const g = grassCanvas.getContext('2d');
+  g.fillStyle = '#5f9a48';
+  g.fillRect(0, 0, 128, 128);
+  for (let i = 0; i < 1400; i++) {
+    g.fillStyle = ['#568c3f', '#6aa852', '#4f8439', '#74ad56'][i % 4];
+    g.fillRect(Math.random() * 128, Math.random() * 128, 2, 4);
+  }
+}
+const grass = new THREE.CanvasTexture(grassCanvas);
+grass.wrapS = grass.wrapT = THREE.RepeatWrapping;
+grass.repeat.set(30, 30);
+grass.colorSpace = THREE.SRGBColorSpace;
+ground.material = new THREE.MeshLambertMaterial({ map: grass });
+
+const seats = []; // boshar jayga
+const addSeat = (x, z, r, pose = 'sit', seat = 0.75) => seats.push({ x, z, r, pose, seat });
+function bench(x, z, r) {
+  const g = new THREE.Group();
+  g.position.set(x, 0, z);
+  g.rotation.y = r;
+  box(g, 0, 0.65, 0, 2.6, 0.14, 0.8, '#8a5a34');
+  box(g, 0, 1.2, -0.38, 2.6, 0.6, 0.1, '#8a5a34');
+  for (const dx of [-1.1, 1.1]) box(g, dx, 0.3, 0, 0.14, 0.6, 0.7, '#333333');
+  world.add(g);
+  addSeat(x, z, r);
+}
+
+// ---- Park (poschim) ----
+box(world, -45, 0.02, 0, 22, 0.02, 46, '#6fae4c');
+box(world, -45, 0.04, 0, 2, 0.02, 46, '#d8c9a3');
+box(world, -45, 0.045, 0, 22, 0.02, 2, '#d8c9a3');
+for (let z = -23; z <= 23; z += 2) if (Math.abs(z) > 3) { box(world, -34, 0.5, z, 0.2, 1, 0.2, '#7a5134'); box(world, -34, 0.8, z, 0.1, 0.14, 2, '#7a5134'); }
+for (const [x, z] of [[-54, -21], [-37, -21], [-54, 21], [-37, 21], [-55, -8], [-55, 8]]) tree(world, x, z);
+for (const [x, z, r] of [[-41, -4, 0], [-49, -4, 0], [-41, 4, Math.PI], [-49, 4, Math.PI]]) bench(x, z, r);
+const swings = [];
+for (const x of [-52, -48]) { // dolna
+  tube(world, x - 1.4, 2, -14, 0.1, 4, '#c0392b');
+  tube(world, x + 1.4, 2, -14, 0.1, 4, '#c0392b');
+  box(world, x, 4, -14, 3, 0.16, 0.16, '#c0392b');
+  const pivot = new THREE.Group();
+  pivot.position.set(x, 4, -14);
+  for (const dx of [-0.55, 0.55]) tube(pivot, dx, -1.5, 0, 0.03, 3, '#444444');
+  box(pivot, 0, -3, 0, 1.3, 0.12, 0.5, '#f1c40f');
+  world.add(pivot);
+  swings.push({ pivot, x, z: -14 });
+  addSeat(x, -14, 0, 'swing', 1.05);
+}
+// slide
+box(world, -39, 1.5, -15, 1.6, 0.15, 1.6, '#2980b9');
+for (const dx of [-0.7, 0.7]) for (const dz of [-0.7, 0.7]) tube(world, -39 + dx, 0.75, -15 + dz, 0.08, 1.5, '#555555');
+box(world, -39, 0.75, -12.6, 1.2, 0.1, 3.4, '#e67e22').rotation.x = 0.45;
+// football math
+box(world, -45, 0.05, 15, 16, 0.02, 11, '#4c8f36');
+for (const x of [-53, -37]) { for (const z of [13, 17]) tube(world, x, 1, z, 0.1, 2, '#ffffff'); box(world, x, 2, 15, 0.14, 0.14, 4, '#ffffff'); }
+const ball3d = ball(world, -45, 0.45, 15, 0.45, '#f4f4f4');
+const roll = { vx: 0, vz: 0 };
+// dance stage
+tube(world, -41, 0.06, -9, 2.6, 0.08, '#8e44ad');
+
+// ---- Lake (purbo) ----
+const water = new THREE.Mesh(new THREE.CircleGeometry(12, 48), new THREE.MeshStandardMaterial({ color: '#2f86b8', roughness: 0.15, metalness: 0.35 }));
+water.rotation.x = -Math.PI / 2;
+water.position.set(44, 0.05, 2);
+world.add(water);
+const shore = new THREE.Mesh(new THREE.RingGeometry(12, 13.2, 48), mat('#cbb98a'));
+shore.rotation.x = -Math.PI / 2;
+shore.position.set(44, 0.06, 2);
+world.add(shore);
+const ripples = [0, 1, 2].map((i) => {
+  const r = new THREE.Mesh(new THREE.TorusGeometry(1, 0.04, 6, 40), new THREE.MeshBasicMaterial({ color: '#bfe6f5', transparent: true }));
+  r.rotation.x = Math.PI / 2;
+  r.position.set(40 + i * 4, 0.1, -2 + i * 3);
+  world.add(r);
+  return r;
+});
+// ful gach ar ful
+for (let i = 0; i < 90; i++) {
+  const a = (i / 90) * Math.PI * 2, d = 14 + (i % 3) * 0.7, x = 44 + Math.cos(a) * d, z = 2 + Math.sin(a) * d;
+  if (x > 58) continue;
+  tube(world, x, 0.25, z, 0.04, 0.5, '#3f7f3c');
+  ball(world, x, 0.55, z, 0.2, ['#e74c6f', '#f5c542', '#ffffff', '#b05fd1', '#ff7a2f'][i % 5]);
+}
+for (const [x, z, c] of [[31, -13, '#e8463c'], [56, -13, '#f5c542'], [31, 18, '#b05fd1'], [56, 18, '#e8463c'], [44, -16, '#ff8fb1']]) {
+  tube(world, x, 1.4, z, 0.25, 2.8, '#7a5134');
+  for (const [dx, dy, r] of [[0, 3.5, 1.5], [-1, 3, 1], [1, 3.1, 1]]) ball(world, x + dx, dy, z, r, c);
+}
+for (const [x, z] of [[29, 2], [34, -9], [34, 13]]) bench(x, z, Math.atan2(44 - x, 2 - z));
+for (const x of [-28, 27]) for (let z = -30; z <= 30; z += 15) tree(world, x, z > 25 ? 30 : z + 4);
+
+// ---- Gari ----
+const VEH = { rickshaw: { size: 5.5, seat: 1.25, front: 0.7, speed: 7 }, cng: { size: 5, seat: 1.15, front: 0.9, speed: 13 } };
+const rides = new Map(); // id -> {type, driver, group}
+function syncVehicles(list) {
+  for (const v of list) {
+    let ride = rides.get(v.id);
+    if (!ride) {
+      const group = new THREE.Group(), type = VEH[v.type];
+      world.add(group);
+      ride = { id: v.id, type: v.type, group };
+      rides.set(v.id, ride);
+      group.position.set(v.x, 0, v.z);
+      group.rotation.y = v.r;
+      addModel(group, v.type + '.glb', type.size, 0, null, 0).then((m) => {
+        if (!m) box(group, 0, 0.7, 0, 1.8, 0.6, type.size - 1.5, v.type === 'cng' ? '#1f7a4d' : '#c0392b'); // file na thakle
+      });
+    }
+    if (v.driver === myId && ride.driver !== myId && player) { // chalokker seat e bosho
+      const f = VEH[v.type].front;
+      player.position.set(v.x - Math.sin(v.r) * f, 0, v.z - Math.cos(v.r) * f);
+      player.rotation.y = v.r;
+    }
+    ride.driver = v.driver;
+    if (!v.driver) { ride.group.position.set(v.x, 0, v.z); ride.group.rotation.y = v.r; }
+  }
+}
+const myRide = () => [...rides.values()].find((r) => r.driver === myId && myId);
+function seatFor(id, d) {
+  if (d.pose === 'ride') return VEH[[...rides.values()].find((r) => r.driver === id)?.type || 'rickshaw'].seat;
+  return d.pose === 'swing' ? 1.05 : 0.75;
+}
+// driver gari r boshar jayga theke ektu pichone thake, tai gari samne
+function placeRide(ride, p) {
+  const f = VEH[ride.type].front, r = p.rotation.y;
+  ride.group.position.set(p.position.x - Math.sin(r) * f, 0, p.position.z - Math.cos(r) * f);
+  ride.group.rotation.y = r;
+}
+
+// ---- Action button: chorao / bosho / kick ----
+let action = null;
+function findAction() {
+  if (myRide()) return { label: 'Namo', run: () => {
+    send({ t: 'unboard' });
+    const ride = myRide();
+    ride.driver = null;
+    player.userData.pose = null;
+    player.position.x = clamp(player.position.x + Math.cos(player.rotation.y) * 2.6);
+    player.position.z = clamp(player.position.z - Math.sin(player.rotation.y) * 2.6);
+  } };
+  if (player.userData.pose) return { label: 'Otho', run: () => {
+    player.userData.pose = null;
+    player.position.z += Math.cos(player.rotation.y) * 1.2;
+    player.position.x += Math.sin(player.rotation.y) * 1.2;
+  } };
+  const near = (o, d) => Math.hypot(o.x - player.position.x, o.z - player.position.z) < d;
+  for (const ride of rides.values()) {
+    if (!ride.driver && near(ride.group.position, 4.5)) return { label: ride.type === 'cng' ? 'CNG chalao' : 'Rickshaw chalao', run: () => send({ t: 'board', v: ride.id }) };
+  }
+  const taken = (s) => [...others.values()].some((o) => o.userData.pose && Math.hypot(o.position.x - s.x, o.position.z - s.z) < 0.8);
+  const spot = seats.find((s) => near(s, 2.4) && !taken(s));
+  if (spot) return { label: spot.pose === 'swing' ? 'Dol khao' : 'Bosho', run: () => {
+    player.position.set(spot.x, 0, spot.z);
+    player.rotation.y = spot.r;
+    player.userData.pose = spot.pose;
+    player.userData.seat = spot.seat;
+  } };
+  if (near(ball3d.position, 2.2)) return { label: 'Kick', run: () => {
+    const x = ball3d.position.x - player.position.x, z = ball3d.position.z - player.position.z, l = Math.hypot(x, z) || 1;
+    roll.vx = (x / l) * 14;
+    roll.vz = (z / l) * 14;
+    send({ t: 'ball', x: ball3d.position.x, z: ball3d.position.z, vx: roll.vx, vz: roll.vz });
+  } };
+  return null;
+}
+$('act').onclick = () => action?.run();
+
+function liveWorld(dt) {
+  const t = performance.now() / 1000;
+  ripples.forEach((r, i) => {
+    const k = (t * 0.35 + i / 3) % 1;
+    r.scale.setScalar(0.3 + k * 2.5);
+    r.material.opacity = 1 - k;
+  });
+  for (const s of swings) { // keu boshle dole
+    const riders = [player, ...others.values()].filter((p) => p.userData.pose === 'swing' && Math.abs(p.position.x - s.x) < 0.8 && Math.abs(p.position.z - s.z) < 3);
+    s.pivot.rotation.x = riders.length ? Math.sin(t * 2.2) * 0.45 : 0;
+    for (const p of riders) {
+      const rig = p.userData.rig;
+      if (rig) rig.body.position.z = -Math.sin(s.pivot.rotation.x) * 2.9 / p.scale.y;
+    }
+  }
+  for (const p of [player, ...others.values()]) if (p.userData.pose !== 'swing' && p.userData.rig) p.userData.rig.body.position.z = 0;
+  // football
+  let { x, z } = ball3d.position;
+  x += roll.vx * dt;
+  z += roll.vz * dt;
+  if (x < -53 || x > -37) { roll.vx *= -0.7; x = Math.max(-53, Math.min(-37, x)); }
+  if (z < 9.5 || z > 20.5) { roll.vz *= -0.7; z = Math.max(9.5, Math.min(20.5, z)); }
+  const slow = Math.exp(-dt * 1.4);
+  roll.vx *= slow;
+  roll.vz *= slow;
+  ball3d.rotation.x += roll.vz * dt;
+  ball3d.rotation.z -= roll.vx * dt;
+  ball3d.position.set(x, 0.45, z);
+  for (const ride of rides.values()) {
+    const p = others.get(ride.driver);
+    if (p) placeRide(ride, p);
+  }
+  action = findAction();
+  $('act').hidden = !action;
+  if (action) $('act').textContent = action.label;
+}
+
+// ---- Voice chat (WebRTC): all / team / off ----
+let voiceMode = 'off', mic = null, ice = [], voiceJoined = false;
+const peers = new Map(); // id -> {pc, sender, audio, wait}
+const inTeam = (id) => duo.partner?.id === id || me.friends.some((f) => f.id === id);
+function applyVoice() {
+  const track = mic?.getAudioTracks()[0] || null;
+  for (const [id, peer] of peers) {
+    const talk = voiceMode === 'all' || (voiceMode === 'team' && inTeam(id));
+    peer.sender?.replaceTrack(talk ? track : null).catch(() => {});
+    peer.audio.muted = voiceMode === 'team' && !inTeam(id);
+    if (peer.audio.srcObject) peer.audio.play().catch(() => {});
+  }
+  if (track) track.enabled = voiceMode !== 'off';
+  $('mic').dataset.mode = voiceMode;
+  $('miclabel').textContent = { all: 'All', team: 'Team', off: 'Off' }[voiceMode];
+}
+function makePeer(id) {
+  dropPeer(id);
+  const pc = new RTCPeerConnection({ iceServers: ice });
+  const audio = new Audio();
+  audio.autoplay = true;
+  const peer = { pc, audio, sender: null, wait: [] };
+  peers.set(id, peer);
+  pc.onicecandidate = (e) => e.candidate && send({ t: 'rtc', to: id, data: { c: e.candidate } });
+  pc.ontrack = (e) => { audio.srcObject = new MediaStream([e.track]); applyVoice(); };
+  return peer;
+}
+function dropPeer(id) {
+  const peer = peers.get(id);
+  if (!peer) return;
+  peer.pc.close();
+  peer.audio.srcObject = null;
+  peers.delete(id);
+}
+async function callPeer(id) {
+  const peer = makePeer(id);
+  peer.sender = peer.pc.addTransceiver('audio', { direction: 'sendrecv' }).sender;
+  await peer.pc.setLocalDescription(await peer.pc.createOffer());
+  send({ t: 'rtc', to: id, data: { d: peer.pc.localDescription } });
+  applyVoice();
+}
+async function onSignal(from, data) {
+  if (data.d?.type === 'offer') {
+    const peer = makePeer(from);
+    await peer.pc.setRemoteDescription(data.d);
+    const tr = peer.pc.getTransceivers()[0];
+    tr.direction = 'sendrecv';
+    peer.sender = tr.sender;
+    await peer.pc.setLocalDescription(await peer.pc.createAnswer());
+    send({ t: 'rtc', to: from, data: { d: peer.pc.localDescription } });
+    for (const c of peer.wait.splice(0)) await peer.pc.addIceCandidate(c);
+    applyVoice();
+    return;
+  }
+  const peer = peers.get(from);
+  if (!peer) return;
+  if (data.d) {
+    await peer.pc.setRemoteDescription(data.d);
+    for (const c of peer.wait.splice(0)) await peer.pc.addIceCandidate(c);
+  } else if (data.c) {
+    if (peer.pc.remoteDescription) await peer.pc.addIceCandidate(data.c);
+    else peer.wait.push(data.c);
+  }
+}
+let signalChain = Promise.resolve(); // signal gulo serial e
+async function setVoice(mode) {
+  if (mode !== 'off' && !mic) {
+    try { mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }); }
+    catch { return toast('Mic permission dao'); }
+  }
+  voiceMode = mode;
+  if (mic && !voiceJoined) { voiceJoined = true; send({ t: 'voice' }); }
+  applyVoice();
+}
+function stopVoice() {
+  for (const id of [...peers.keys()]) dropPeer(id);
+  mic?.getTracks().forEach((t) => t.stop());
+  mic = null;
+  voiceJoined = false;
+  voiceMode = 'off';
+  applyVoice();
+}
+$('mic').onclick = () => gameWindow('Mic', [['all', 'All: sobai shunbe'], ['team', 'Team: friend ar duo'], ['off', 'Mic bondho']]
+  .map(([m, label]) => row(label, voiceMode === m ? 'On' : 'Select', async () => { $('gpanel').hidden = true; await setVoice(m); })));
+$('friendBtn').onclick = friendsWindow;
 
 // ---------- Duo ----------
 let duo = { partner: null, wait: 0 }, aura = true, toastTimer = 0;
@@ -759,7 +1072,7 @@ function gameWindow(title, rows) {
 async function wear(item) {
   await act('/api/equip', { item });
   const old = player;
-  player = character(me.char, me.outfit);
+  player = actor(me.char, me.outfit);
   player.position.copy(old.position);
   world.remove(old);
   world.add(player);
@@ -777,7 +1090,8 @@ $('chat').onclick = () => gameWindow('Chat', CHAT.map((text, i) => row(text, 'Pa
 })));
 $('bag').onclick = () => gameWindow('Bag', me.owned.map((i) => row(i + ' outfit', me.outfit === i ? 'Pora ache' : 'Poro', me.outfit === i ? null : () => wear(i))));
 function settings() {
-  gameWindow('Settings', [row('Duo Aura', aura ? 'On' : 'Off', () => { aura = !aura; settings(); }),
+  gameWindow('Settings', [row('Chhaya (phone lag korle off)', shadows ? 'On' : 'Off', () => { shadows = !shadows; applyShadows(); settings(); }),
+    row('Duo Aura', aura ? 'On' : 'Off', () => { aura = !aura; settings(); }),
     row('Home page', 'Jao', () => { $('gpanel').hidden = true; setPlaying(false); })]);
 }
 $('gear').onclick = settings;
@@ -791,7 +1105,7 @@ function moveOther(id, d) {
   const old = others.get(id);
   if (old && old.userData.look !== d.char + d.outfit) removeOther(id); // kapor bodlalo
   if (!others.has(id)) {
-    const p = character(d.char, d.outfit);
+    const p = actor(d.char, d.outfit);
     p.userData.look = d.char + d.outfit;
     if (old) p.position.copy(old.position);
     others.set(id, p);
@@ -801,7 +1115,9 @@ function moveOther(id, d) {
   p.userData.name = d.name;
   badge(p, !!d.duo);
   const fresh = !p.userData.goal && !old;
-  p.userData.goal = { x: d.x, z: d.z };
+  p.userData.goal = { x: d.x, z: d.z, r: d.r };
+  p.userData.pose = d.pose || null;
+  p.userData.seat = seatFor(id, d);
   if (fresh) p.position.set(d.x, 0, d.z);
 }
 function clearOthers() {
@@ -817,14 +1133,23 @@ function connect() {
     const m = JSON.parse(e.data);
     if (m.t === 'welcome') {
       myId = m.id;
+      ice = m.ice;
+      syncVehicles(m.vehicles);
+      for (const id of [...peers.keys()]) dropPeer(id);
+      voiceJoined = false;
+      if (mic) { voiceJoined = true; send({ t: 'voice' }); }
       for (const [id, d] of Object.entries(m.players)) if (id !== myId) moveOther(id, d);
     } else if (m.t === 'move') moveOther(m.id, m);
     else if (m.t === 'emote' && others.has(m.id)) playEmote(others.get(m.id), m.e);
     else if (m.t === 'chat' && others.has(m.id)) bubble(others.get(m.id), CHAT[m.i]);
-    else if (m.t === 'leave') removeOther(m.id);
+    else if (m.t === 'leave') { removeOther(m.id); dropPeer(m.id); }
     else if (m.t === 'duo') onDuo(m);
     else if (m.t === 'invite') showInvite(m);
     else if (m.t === 'note') toast(m.text);
+    else if (m.t === 'veh') syncVehicles(m.list);
+    else if (m.t === 'ball') { ball3d.position.set(m.x, 0.45, m.z); roll.vx = m.vx; roll.vz = m.vz; }
+    else if (m.t === 'voice') for (const id of m.peers) signalChain = signalChain.then(() => callPeer(id)).catch(console.error);
+    else if (m.t === 'rtc') signalChain = signalChain.then(() => onSignal(m.from, m.data)).catch(console.error);
   };
   socket.onclose = () => {
     if (socket !== ws) return;
@@ -835,13 +1160,39 @@ function connect() {
 }
 const send = (m) => { if (ws?.readyState === WebSocket.OPEN) ws.send(JSON.stringify(m)); };
 $('hello').onclick = () => doEmote('wave');
+// ---- alo ar chhaya ----
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.15;
+world.background = new THREE.Color('#bfd9ee');
+world.fog = new THREE.Fog('#d6dfe2', 45, 110);
+const sun = world.children.find((o) => o.isDirectionalLight);
+sun.intensity = 2.4;
+world.children.find((o) => o.isHemisphereLight).intensity = 1.5;
+world.add(sun.target);
+sun.shadow.mapSize.set(1024, 1024);
+Object.assign(sun.shadow.camera, { left: -22, right: 22, top: 22, bottom: -22, near: 1, far: 70 });
+sun.shadow.bias = -0.002;
+let shadows = true;
+function applyShadows() {
+  renderer.shadowMap.enabled = shadows;
+  sun.castShadow = shadows;
+  world.traverse((o) => { if (o.material) o.material.needsUpdate = true; });
+}
+let shadowTick = 0;
+function markShadows(dt) { // notun model/player ashle tader o chhaya
+  if ((shadowTick -= dt) > 0) return;
+  shadowTick = 1;
+  world.traverse((o) => { if (o.isMesh) { o.receiveShadow = true; o.castShadow = o !== ground && o !== water; } });
+}
+applyShadows();
+
 function setPlaying(on) {
   playing = on;
   $('home').hidden = on;
   $('game').hidden = !on;
   if (on) {
     if (player) world.remove(player);
-    player = character(me.char, me.outfit);
+    player = actor(me.char, me.outfit);
     world.add(player);
     showPair(me.duo);
     $('hudname').textContent = me.name;
@@ -853,6 +1204,7 @@ function setPlaying(on) {
     const old = ws;
     ws = null;
     old?.close();
+    stopVoice();
     clearOthers();
     api('/api/me', { token }).then((j) => show(j.profile)).catch(() => {});
   }
@@ -884,7 +1236,7 @@ const stop = (e) => { if (e.pointerId === pointer) { pointer = null; dx = dz = 0
 cv.addEventListener('pointerup', stop);
 cv.addEventListener('pointercancel', stop);
 
-const clamp = (v) => Math.max(-28, Math.min(28, v));
+const clamp = (v) => Math.max(-58, Math.min(58, v));
 const clock = new THREE.Clock();
 let vx = 0, vz = 0;
 renderer.setAnimationLoop(() => {
@@ -897,24 +1249,37 @@ renderer.setAnimationLoop(() => {
     return;
   }
   // joystick olpo thelle aste, ar gati dhire barhe
-  const top = running ? RUN : WALK, k = Math.min(1, dt * 8);
+  const ride = myRide();
+  if (ride) { player.userData.pose = 'ride'; player.userData.seat = VEH[ride.type].seat; }
+  else if (player.userData.pose === 'ride') player.userData.pose = null;
+  const sitting = player.userData.pose && !ride;
+  const top = sitting ? 0 : ride ? VEH[ride.type].speed : running ? RUN : WALK;
+  const k = Math.min(1, dt * (ride ? 2.5 : 8));
   vx += (dx * top - vx) * k;
   vz += (dz * top - vz) * k;
+  if (sitting) vx = vz = 0;
   const ox = player.position.x, oz = player.position.z;
   player.position.x = clamp(ox + vx * dt);
   player.position.z = clamp(oz + vz * dt);
   const moved = Math.hypot(player.position.x - ox, player.position.z - oz) / Math.max(dt, 0.001);
   $('knob').style.transform = `translate(${dx * 34}px, ${dz * 34}px)`;
-  if (dx || dz) turnTo(player, Math.atan2(dx, dz), dt);
+  if ((dx || dz) && !sitting) turnTo(player, Math.atan2(dx, dz), ride ? dt * 0.3 : dt);
+  if (ride) placeRide(ride, player);
   locomote(player, moved, dt);
   animate(player, dt);
   for (const p of others.values()) { follow(p, dt); animate(p, dt); }
-  camera.position.set(player.position.x, 8, player.position.z + 10);
-  camera.lookAt(player.position.x, 1, player.position.z);
+  // camera kachhe
+  const far = Math.max(1, 1.25 / camera.aspect);
+  camera.position.set(player.position.x, 1 + 4.6 * far, player.position.z + 7.2 * far);
+  camera.lookAt(player.position.x, 2, player.position.z - 1);
+  sun.position.set(player.position.x - 12, 22, player.position.z + 9);
+  sun.target.position.set(player.position.x, 0, player.position.z);
+  liveWorld(dt);
+  markShadows(dt);
   timer += dt;
   if (timer > 0.1 && myId) {
     timer = 0;
-    send({ t: 'move', x: player.position.x, z: player.position.z });
+    send({ t: 'move', x: player.position.x, z: player.position.z, r: player.rotation.y, pose: player.userData.pose || null });
     $('status').textContent = 'Online: ' + (others.size + 1) + ' jon';
   }
   updateAura();
