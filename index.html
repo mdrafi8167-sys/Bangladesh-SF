@@ -92,6 +92,7 @@ button{font:inherit;font-weight:700;border:0;border-radius:12px;min-height:44px;
 #game button#friendBtn{left:66px;top:145px}
 #act{position:fixed;left:50%;bottom:66px;transform:translateX(-50%);background:#e3a12b;border:2px solid #ffe9a8;border-radius:24px;padding:6px 20px;white-space:nowrap;z-index:2}
 @media (orientation:portrait){#act{bottom:236px}}
+@media (orientation:landscape){#game button#mic{left:196px;top:8px}#game button#friendBtn{left:254px;top:11px}}
 </style>
 </head>
 <body>
@@ -635,8 +636,7 @@ for (const [name, x, z] of PLACES) { // jayga r naam e .glb thakle oikhane boshb
   const file = name.toLowerCase().replaceAll(' ', '-') + '.glb';
   addModel(world, file, file === 'smriti-shoudho.glb' ? 26 : 16, x, null, z);
 }
-addModel(world, 'bridge.glb', 24, 14, null, 26);
-for (const [x, z] of [[-24, 20], [24, 4], [-15, -12]]) addModel(world, 'trees.glb', 16, x, null, z);
+for (const [x, z] of [[-24, 20], [22, 30], [-15, -12]]) addModel(world, 'trees.glb', 16, x, null, z);
 
 const map = $('map'), pen = map.getContext('2d');
 map.onclick = () => map.classList.toggle('big');
@@ -655,6 +655,8 @@ function drawMap() {
   pen.beginPath();
   pen.arc(at(44), at(2), at(12) - at(0), 0, 7);
   pen.fill();
+  pen.fillStyle = '#e3a12b'; // dokan
+  pen.fillRect(at(-4) - 5, at(-2) - 5, 10, 10);
   pen.fillStyle = '#ffffff'; // rasta
   for (const z of [-19, -8, 6, 17]) pen.fillRect(0, at(z) - 4, map.width, 8);
   pen.fillRect(at(3) - 4, 0, 8, map.height);
@@ -761,7 +763,7 @@ const ripples = [0, 1, 2].map((i) => {
 // ful gach ar ful
 for (let i = 0; i < 90; i++) {
   const a = (i / 90) * Math.PI * 2, d = 14 + (i % 3) * 0.7, x = 44 + Math.cos(a) * d, z = 2 + Math.sin(a) * d;
-  if (x > 58) continue;
+  if (x > 58 || Math.abs(z - 2) < 3.2) continue; // bridge er mukh khali
   tube(world, x, 0.25, z, 0.04, 0.5, '#3f7f3c');
   ball(world, x, 0.55, z, 0.2, ['#e74c6f', '#f5c542', '#ffffff', '#b05fd1', '#ff7a2f'][i % 5]);
 }
@@ -769,8 +771,119 @@ for (const [x, z, c] of [[31, -13, '#e8463c'], [56, -13, '#f5c542'], [31, 18, '#
   tube(world, x, 1.4, z, 0.25, 2.8, '#7a5134');
   for (const [dx, dy, r] of [[0, 3.5, 1.5], [-1, 3, 1], [1, 3.1, 1]]) ball(world, x + dx, dy, z, r, c);
 }
-for (const [x, z] of [[29, 2], [34, -9], [34, 13]]) bench(x, z, Math.atan2(44 - x, 2 - z));
+for (const [x, z] of [[29, 9], [34, -9], [34, 13]]) bench(x, z, Math.atan2(44 - x, 2 - z));
 for (const x of [-28, 27]) for (let z = -30; z <= 30; z += 15) tree(world, x, z > 25 ? 30 : z + 4);
+
+// ---- Bridge: lake er upor, 2 jon pashapashi jete pare ----
+const BR = { x: 43.5, z: 2, half: 11, ramp: 4, h: 1.6, w: 1.8 };
+function deckY(x, z) {
+  const d = Math.abs(x - BR.x) - BR.half;
+  if (Math.abs(z - BR.z) > BR.w || d >= BR.ramp) return 0;
+  return d <= 0 ? BR.h : BR.h * (1 - d / BR.ramp);
+}
+for (const side of [-1, 1]) { // uthar dhalu rasta
+  const ramp = box(world, BR.x + side * (BR.half + BR.ramp / 2), BR.h / 2 - 0.06, BR.z, Math.hypot(BR.ramp, BR.h), 0.14, BR.w * 2, '#d9d4c5');
+  ramp.rotation.z = -side * Math.atan(BR.h / BR.ramp);
+}
+addModel(world, 'bridge.glb', BR.half * 2, BR.x, null, BR.z).then((m) => {
+  if (!m) return box(world, BR.x, BR.h - 0.1, BR.z, BR.half * 2, 0.2, BR.w * 2, '#d9d4c5');
+  const k = (BR.half * 2) / 83; // model: lomba 83, deck 3.07 uchu, chowra 3.22
+  const sy = BR.h / (3.07 * k);
+  m.scale.set(1, sy, 4.2 / (3.22 * k));
+  m.position.y *= sy;
+});
+// pash diye hothat utha/pora jabe na
+function walk(p, nx, nz) {
+  const here = deckY(p.x, p.z), ok = (x, z) => Math.abs(deckY(x, z) - here) < 0.6;
+  if (ok(nx, nz)) { p.x = nx; p.z = nz; }
+  else if (ok(nx, p.z)) p.x = nx;
+  else if (ok(p.x, nz)) p.z = nz;
+}
+
+// ---- Dokan ----
+const SHOPAT = { x: -4, z: -2 };
+const SNACKS = { cola: ['Cola', 10], coffee: ['Coffee', 50], cha: ['Cha', 10], cigarette: ['SF Cigarette', 20] };
+{
+  const g = new THREE.Group();
+  g.position.set(SHOPAT.x, 0, SHOPAT.z);
+  box(g, 0, 0.7, 0, 3.4, 1.4, 0.9, '#9b6a3c'); // counter
+  box(g, 0, 1.45, 0, 3.6, 0.1, 1.1, '#d9b98a');
+  box(g, 0, 1.6, -1.2, 3.4, 3.2, 0.15, '#2e7d6b'); // pichhoner deyal
+  for (const x of [-1.7, 1.7]) tube(g, x, 1.75, 0.45, 0.08, 3.5, '#6b4526');
+  box(g, 0, 3.55, -0.35, 4.2, 0.16, 2.4, '#c0392b'); // chal
+  for (const y of [1.9, 2.5]) {
+    box(g, 0, y, -1.05, 3, 0.08, 0.3, '#d9b98a');
+    for (let i = 0; i < 9; i++) box(g, -1.2 + i * 0.3, y + 0.2, -1.05, 0.16, 0.32, 0.16, ['#c0392b', '#f1c40f', '#ecf0f1', '#6e3b1f'][i % 4]);
+  }
+  tube(g, -1, 1.68, 0, 0.22, 0.36, '#bfc5c9'); // cha er ketli
+  for (const x of [0.3, 0.7, 1.1]) tube(g, x, 1.62, 0.1, 0.1, 0.24, '#b3261e'); // cola
+  const sign = textSprite('SF Dokan', 3, 64, '#ffffff');
+  sign.position.set(0, 4.2, 0);
+  g.add(sign);
+  world.add(g);
+}
+function shopWindow() {
+  gameWindow('SF Dokan (tomar ' + me.coins + ' tk)', Object.entries(SNACKS).map(([key, [name, price]]) =>
+    row(name + ' - ' + price + ' tk', 'Kino', async () => {
+      try {
+        show((await api('/api/snack', { token, item: key })).profile);
+        mine = { name: key, until: performance.now() + 30000 };
+        $('gpanel').hidden = true;
+      } catch (e) { toast(e.message); }
+    })));
+}
+let mine = { name: null, until: 0 };
+function setItem(p, name) {
+  const u = p.userData;
+  if ((u.item?.name || null) === (name || null)) return;
+  if (u.item) p.remove(u.item.obj);
+  u.item = null;
+  if (!name) return;
+  const obj = new THREE.Group();
+  if (name === 'cigarette') {
+    tube(obj, 0, 0, 0, 0.022, 0.24, '#f5f5f5').rotation.x = Math.PI / 2;
+    ball(obj, 0, 0, 0.13, 0.028, '#ff6a1a');
+  } else {
+    tube(obj, 0, 0, 0, name === 'cola' ? 0.07 : 0.09, name === 'cola' ? 0.3 : 0.17, { cola: '#b3261e', coffee: '#f0e6d6', cha: '#d9e4e6' }[name]);
+    tube(obj, 0, name === 'cola' ? 0.17 : 0.09, 0, 0.06, 0.04, { cola: '#dddddd', coffee: '#5a3218', cha: '#b5651d' }[name]);
+  }
+  p.add(obj);
+  u.item = { name, obj, t: 0, puffs: 0 };
+}
+const smokes = [];
+function puff(p, y, z, size) {
+  if (smokes.length > 60) return;
+  const s = new THREE.Mesh(new THREE.SphereGeometry(size, 8, 6), new THREE.MeshBasicMaterial({ color: '#e8e8e8', transparent: true, opacity: 0.55, depthWrite: false }));
+  p.updateMatrixWorld();
+  s.position.copy(p.localToWorld(new THREE.Vector3((Math.random() - 0.5) * 0.12, y, z)));
+  s.userData.no = true; // chhaya nai
+  world.add(s);
+  smokes.push({ s, age: 0 });
+}
+function useItem(p, dt) { // 4 second por por mukhe ney
+  const it = p.userData.item;
+  if (!it) return;
+  it.t += dt;
+  const c = it.t % 4, k = c < 1 ? c : c < 1.8 ? 1 : c < 2.6 ? (2.6 - c) / 0.8 : 0;
+  const rig = p.userData.rig, arm = rig?.arms?.[1];
+  if (arm) { bend(arm.shoulder, -0.25 - 0.65 * k); bend(arm.elbow, -0.9 - 1.3 * k); }
+  it.obj.position.set(0.4 - 0.4 * k, 1.12 + 0.7 * k, 0.34);
+  const hot = it.name !== 'cola';
+  if (it.name === 'cigarette') {
+    if (c > 1.8 && c < 3 && (it.puffs -= dt) <= 0) { puff(p, 1.84, 0.38, 0.08); it.puffs = 0.12; } // mukh theke dhuya
+    if (Math.random() < dt * 3) puff(p, it.obj.position.y + 0.05, 0.48, 0.03); // matha theke
+  } else if (hot && Math.random() < dt * 2) puff(p, it.obj.position.y + 0.14, 0.34, 0.03); // gorom bhap
+}
+function liveSmoke(dt) {
+  for (let i = smokes.length - 1; i >= 0; i--) {
+    const o = smokes[i];
+    o.age += dt;
+    o.s.position.y += dt * 0.55;
+    o.s.scale.setScalar(1 + o.age * 1.8);
+    o.s.material.opacity = 0.55 * (1 - o.age / 2);
+    if (o.age >= 2) { world.remove(o.s); o.s.geometry.dispose(); o.s.material.dispose(); smokes.splice(i, 1); }
+  }
+}
 
 // ---- Gari ----
 const VEH = { rickshaw: { size: 5.5, seat: 1.25, front: 0.7, speed: 7 }, cng: { size: 5, seat: 1.15, front: 0.9, speed: 13 } };
@@ -806,7 +919,8 @@ function seatFor(id, d) {
 // driver gari r boshar jayga theke ektu pichone thake, tai gari samne
 function placeRide(ride, p) {
   const f = VEH[ride.type].front, r = p.rotation.y;
-  ride.group.position.set(p.position.x - Math.sin(r) * f, 0, p.position.z - Math.cos(r) * f);
+  const x = p.position.x - Math.sin(r) * f, z = p.position.z - Math.cos(r) * f;
+  ride.group.position.set(x, deckY(p.position.x, p.position.z), z);
   ride.group.rotation.y = r;
 }
 
@@ -818,8 +932,7 @@ function findAction() {
     const ride = myRide();
     ride.driver = null;
     player.userData.pose = null;
-    player.position.x = clamp(player.position.x + Math.cos(player.rotation.y) * 2.6);
-    player.position.z = clamp(player.position.z - Math.sin(player.rotation.y) * 2.6);
+    walk(player.position, clamp(player.position.x + Math.cos(player.rotation.y) * 2.6), clamp(player.position.z - Math.sin(player.rotation.y) * 2.6));
   } };
   if (player.userData.pose) return { label: 'Otho', run: () => {
     player.userData.pose = null;
@@ -827,6 +940,7 @@ function findAction() {
     player.position.x += Math.sin(player.rotation.y) * 1.2;
   } };
   const near = (o, d) => Math.hypot(o.x - player.position.x, o.z - player.position.z) < d;
+  if (near({ x: SHOPAT.x, z: SHOPAT.z + 1 }, 2.8)) return { label: 'Dokan', run: shopWindow };
   for (const ride of rides.values()) {
     if (!ride.driver && near(ride.group.position, 4.5)) return { label: ride.type === 'cng' ? 'CNG chalao' : 'Rickshaw chalao', run: () => send({ t: 'board', v: ride.id }) };
   }
@@ -1117,6 +1231,7 @@ function moveOther(id, d) {
   const fresh = !p.userData.goal && !old;
   p.userData.goal = { x: d.x, z: d.z, r: d.r };
   p.userData.pose = d.pose || null;
+  setItem(p, d.item);
   p.userData.seat = seatFor(id, d);
   if (fresh) p.position.set(d.x, 0, d.z);
 }
@@ -1182,7 +1297,7 @@ let shadowTick = 0;
 function markShadows(dt) { // notun model/player ashle tader o chhaya
   if ((shadowTick -= dt) > 0) return;
   shadowTick = 1;
-  world.traverse((o) => { if (o.isMesh) { o.receiveShadow = true; o.castShadow = o !== ground && o !== water; } });
+  world.traverse((o) => { if (o.isMesh) { o.receiveShadow = true; o.castShadow = o !== ground && o !== water && !o.userData.no; } });
 }
 applyShadows();
 
@@ -1215,29 +1330,45 @@ $('back').onclick = () => setPlaying(false);
 // ---------- Touch ----------
 let pointer = null, sx = 0, sy = 0, dx = 0, dz = 0;
 const cv = renderer.domElement;
+let yaw = 0, pitch = -0.38, look = null; // look = ghuranor angul
 cv.addEventListener('pointerdown', (e) => {
-  if (pointer !== null) return;
-  pointer = e.pointerId; sx = e.clientX; sy = e.clientY;
-  if (playing) { // joystick er upor chaple tar majhkhan theke hisab
+  let move = !playing;
+  if (playing) {
     const r = $('stick').getBoundingClientRect();
     const cx = r.x + r.width / 2, cy = r.y + r.height / 2;
-    if (Math.hypot(sx - cx, sy - cy) < r.width / 2) { sx = cx; sy = cy; }
-  }
-  cv.setPointerCapture(pointer);
+    move = Math.hypot(e.clientX - cx, e.clientY - cy) < r.width * 0.75;
+    if (move && pointer === null) { sx = cx; sy = cy; }
+  } else if (pointer === null) { sx = e.clientX; sy = e.clientY; }
+  if (move && pointer === null) { pointer = e.pointerId; steer(e); }
+  else if (!move && !look) look = { id: e.pointerId, x: e.clientX, y: e.clientY };
+  else return;
+  cv.setPointerCapture(e.pointerId);
 });
-cv.addEventListener('pointermove', (e) => {
-  if (e.pointerId !== pointer) return;
+function steer(e) {
   if (!playing) { if (hero) hero.rotation.y = (e.clientX - sx) / 60; return; } // ghuraye dekho
-  dx = (e.clientX - sx) / 60; dz = (e.clientY - sy) / 60;
+  dx = (e.clientX - sx) / 45; dz = (e.clientY - sy) / 45;
   const len = Math.hypot(dx, dz);
   if (len > 1) { dx /= len; dz /= len; }
+}
+cv.addEventListener('pointermove', (e) => {
+  if (e.pointerId === pointer) return steer(e);
+  if (!look || e.pointerId !== look.id || !playing) return;
+  yaw -= (e.clientX - look.x) * 0.008;
+  pitch = Math.max(-1.1, Math.min(1.1, pitch - (e.clientY - look.y) * 0.006));
+  look.x = e.clientX; look.y = e.clientY;
+  if (!dx && !dz && !player.userData.pose && !player.userData.act) player.rotation.y = yaw + Math.PI;
 });
-const stop = (e) => { if (e.pointerId === pointer) { pointer = null; dx = dz = 0; } };
+const stop = (e) => {
+  if (e.pointerId === pointer) { pointer = null; dx = dz = 0; }
+  if (e.pointerId === look?.id) look = null;
+};
 cv.addEventListener('pointerup', stop);
 cv.addEventListener('pointercancel', stop);
 
 const clamp = (v) => Math.max(-58, Math.min(58, v));
 const clock = new THREE.Clock();
+// bridge er upor thakle uchute (jump soho)
+function ground3(p) { p.position.y = (p.userData.act ? p.position.y : 0) + deckY(p.position.x, p.position.z); }
 let vx = 0, vz = 0;
 renderer.setAnimationLoop(() => {
   const dt = Math.min(clock.getDelta(), 0.1);
@@ -1255,23 +1386,31 @@ renderer.setAnimationLoop(() => {
   const sitting = player.userData.pose && !ride;
   const top = sitting ? 0 : ride ? VEH[ride.type].speed : running ? RUN : WALK;
   const k = Math.min(1, dt * (ride ? 2.5 : 8));
-  vx += (dx * top - vx) * k;
-  vz += (dz * top - vz) * k;
+  const c = Math.cos(yaw), sn = Math.sin(yaw);
+  const mx = dx * c + dz * sn, mz = dz * c - dx * sn;
+  vx += (mx * top - vx) * k;
+  vz += (mz * top - vz) * k;
   if (sitting) vx = vz = 0;
   const ox = player.position.x, oz = player.position.z;
-  player.position.x = clamp(ox + vx * dt);
-  player.position.z = clamp(oz + vz * dt);
+  walk(player.position, clamp(ox + vx * dt), clamp(oz + vz * dt));
   const moved = Math.hypot(player.position.x - ox, player.position.z - oz) / Math.max(dt, 0.001);
   $('knob').style.transform = `translate(${dx * 34}px, ${dz * 34}px)`;
-  if ((dx || dz) && !sitting) turnTo(player, Math.atan2(dx, dz), ride ? dt * 0.3 : dt);
+  if ((dx || dz) && !sitting) turnTo(player, Math.atan2(mx, mz), ride ? dt * 0.3 : dt);
   if (ride) placeRide(ride, player);
   locomote(player, moved, dt);
   animate(player, dt);
-  for (const p of others.values()) { follow(p, dt); animate(p, dt); }
+  ground3(player);
+  setItem(player, performance.now() < mine.until ? mine.name : null);
+  useItem(player, dt);
+  liveSmoke(dt);
+  for (const p of others.values()) { follow(p, dt); animate(p, dt); ground3(p); useItem(p, dt); }
   // camera kachhe
   const far = Math.max(1, 1.25 / camera.aspect);
-  camera.position.set(player.position.x, 1 + 4.6 * far, player.position.z + 7.2 * far);
-  camera.lookAt(player.position.x, 2, player.position.z - 1);
+  const dist = 8 * far, cp = Math.cos(pitch);
+  const lx = -Math.sin(yaw) * cp, ly = Math.sin(pitch), lz = -Math.cos(yaw) * cp; // dekhar disha
+  const px = player.position.x, py = deckY(px, player.position.z) + 2.6, pz = player.position.z;
+  camera.position.set(px - lx * dist, Math.max(0.5, py - ly * dist), pz - lz * dist);
+  camera.lookAt(camera.position.x + lx * 10, camera.position.y + ly * 10, camera.position.z + lz * 10);
   sun.position.set(player.position.x - 12, 22, player.position.z + 9);
   sun.target.position.set(player.position.x, 0, player.position.z);
   liveWorld(dt);
