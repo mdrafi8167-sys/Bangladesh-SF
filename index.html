@@ -374,8 +374,8 @@ async function addCharacter(holder, file, wear) {
 }
 function character(type, outfit) {
   const p = new THREE.Group();
-  if (type === 'opurbo') {
-    p.userData.ready = addCharacter(p, 'opurbo.glb', outfit);
+  if (type === 'opurbo' || type === 'scarlet') { // haar wala 3D chorittro
+    p.userData.ready = addCharacter(p, type + '.glb', outfit);
     return p;
   }
   const female = type === 'female';
@@ -823,9 +823,10 @@ const panels = {
     return rows;
   },
   Collection: () => me.owned.map((i) => row(i + ' outfit', me.outfit === i ? 'Pora ache' : 'Tomar')),
-  Characters: () => [...[['male', 'Male'], ['female', 'Female'], ['opurbo', 'Opurbo']].map(([id, n]) =>
+  Characters: () => [...[['male', 'Male'], ['female', 'Female'], ['opurbo', 'Opurbo'], ['scarlet', 'Scarlet']].map(([id, n]) =>
     row(n, me.char === id ? 'Selected' : 'Select', me.char === id ? null : () => act('/api/char', { char: id }))),
-    line('Opurbo model: Md tahin khan (Sketchfab), CC BY 4.0')],
+    line('Opurbo model: Md tahin khan (Sketchfab), CC BY 4.0'),
+    line('Scarlet model: agra_aoe (Sketchfab), CC BY 4.0, rig added')],
   Shop: () => Object.keys(PRICE).filter((i) => PRICE[i]).map((i) =>
     me.owned.includes(i) ? row(i + ' outfit', 'Kena') : row(i + ' outfit', '৳ ' + PRICE[i], () => act('/api/buy', { item: i }))),
   Clothes: () => ['dress', 'jacket', ...me.owned.filter((i) => i !== 'dress' && i !== 'jacket')].map(clothRow),

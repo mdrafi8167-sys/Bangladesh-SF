@@ -130,7 +130,7 @@ const routes = {
   },
   async '/api/char'(b) {
     const u = await auth(b);
-    if (!['male', 'female', 'opurbo'].includes(b.char)) throw new Error('Character nai');
+    if (!['male', 'female', 'opurbo', 'scarlet'].includes(b.char)) throw new Error('Character nai');
     u.data.char = b.char;
     return save(u);
   },
