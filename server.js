@@ -332,15 +332,13 @@ function broadcast(msg, except) {
   const text = JSON.stringify(msg);
   for (const c of wss.clients) if (c !== except && c.readyState === WebSocket.OPEN) c.send(text);
 }
-const clamp = (v) => Math.max(-100, Math.min(100, v));
-// football
-const score = [0, 0];
-let ball = { x: -52, y: 0.45, z: 52, vx: 0, vy: 0, vz: 0 }, ballOwner = null, goalAt = 0;
+const clamp = (v) => Math.max(-58, Math.min(58, v));
+const clampX = (v) => Math.max(-58, Math.min(82, v)); // purbe boro lake
 
 // ---------- Gari: ek garite ek driver ----------
 const vehicles = [
-  { id: 'r1', type: 'rickshaw', x: -24, z: 2.2, r: 1.57 }, { id: 'r2', type: 'rickshaw', x: 2.2, z: -28, r: 3.14 },
-  { id: 'c1', type: 'cng', x: 26, z: -2.2, r: -1.57 }, { id: 'c2', type: 'cng', x: -2.2, z: 30, r: 0 },
+  { id: 'r1', type: 'rickshaw', x: -10, z: 6, r: 1.57 }, { id: 'r2', type: 'rickshaw', x: 8, z: -8, r: -1.57 },
+  { id: 'c1', type: 'cng', x: 14, z: 6, r: -1.57 }, { id: 'c2', type: 'cng', x: -6, z: -19, r: 1.57 },
 ].map((v) => ({ ...v, driver: null }));
 const sendVehicles = () => broadcast({ t: 'veh', list: vehicles });
 function leaveVehicle(id) {
@@ -366,7 +364,7 @@ wss.on('connection', async (ws, req) => {
   sockets.set(id, ws);
   const ice = [{ urls: 'stun:stun.l.google.com:19302' }];
   if (process.env.TURN_URL) ice.push({ urls: process.env.TURN_URL, username: process.env.TURN_USER, credential: process.env.TURN_PASS });
-  ws.send(JSON.stringify({ t: 'welcome', id, players: Object.fromEntries(players), vehicles, ice, score, ball }));
+  ws.send(JSON.stringify({ t: 'welcome', id, players: Object.fromEntries(players), vehicles, ice }));
   broadcast({ t: 'move', id, ...players.get(id) }, ws);
   queue(() => duoState(id));
 
@@ -398,22 +396,11 @@ wss.on('connection', async (ws, req) => {
       return sendVehicles();
     }
     if (m.t === 'unboard') { leaveVehicle(id); return sendVehicles(); }
-    if (m.t === 'ball' && [m.x, m.y, m.z, m.vx, m.vy, m.vz].every(Number.isFinite)) {
-      const speed = (v) => Math.max(-40, Math.min(40, v));
-      ball = { x: clamp(m.x), y: Math.max(0.45, Math.min(20, m.y)), z: clamp(m.z), vx: speed(m.vx), vy: speed(m.vy), vz: speed(m.vz) };
-      ballOwner = id;
-      return broadcast({ t: 'ball', ...ball }, ws);
-    }
-    if (m.t === 'goal' && (m.side === 0 || m.side === 1)) { // je sheshe ball chuyeche tar, 5 second por por
-      if (ballOwner !== id || Date.now() - goalAt < 5000) return;
-      goalAt = Date.now();
-      score[m.side]++;
-      ballOwner = null;
-      ball = { x: -52, y: 0.45, z: 52, vx: 0, vy: 0, vz: 0 };
-      return broadcast({ t: 'goal', score, name: players.get(id)?.name || '' });
+    if (m.t === 'ball' && [m.x, m.z, m.vx, m.vz].every(Number.isFinite)) {
+      return broadcast({ t: 'ball', x: clampX(m.x), z: clamp(m.z), vx: m.vx, vz: m.vz }, ws);
     }
     if (m.t === 'move' && Number.isFinite(m.x) && Number.isFinite(m.z)) {
-      const p = { ...players.get(id), x: clamp(m.x), z: clamp(m.z),
+      const p = { ...players.get(id), x: clampX(m.x), z: clamp(m.z),
         r: Number.isFinite(m.r) ? m.r : 0, pose: ['sit', 'swing', 'ride'].includes(m.pose) ? m.pose : null };
       players.set(id, p);
       const v = vehicles.find((x) => x.driver === id);
