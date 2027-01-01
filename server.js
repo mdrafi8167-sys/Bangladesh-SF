@@ -223,6 +223,7 @@ const routes = {
 // ---------- HTTP ----------
 const files = {
   '/': ['index.html', 'text/html; charset=utf-8'],
+  '/sitlaugh.json': ['sitlaugh.json', 'application/json'],
 };
 function reply(res, code, obj) {
   res.writeHead(code, { 'Content-Type': 'application/json' });

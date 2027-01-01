@@ -337,6 +337,14 @@ async function addCharacter(holder, file, wear) {
     model.updateMatrixWorld(true);
     const body = new THREE.Group();
     body.add(model);
+    // T-pose e har gulor obostha mone rakhi (emote er jnno)
+    body.updateMatrixWorld(true);
+    const inverse = body.getWorldQuaternion(new THREE.Quaternion()).invert(), mo = [];
+    for (const name of ['Hips', 'Spine', 'Spine1', 'Spine2', 'Neck', 'Head', ...['Left', 'Right'].flatMap((s) => ['Shoulder', 'Arm', 'ForeArm', 'Hand', 'UpLeg', 'Leg', 'Foot'].map((n) => s + n))]) {
+      let o = null;
+      model.traverse((x) => { if (!o && x.name.startsWith(name + '_')) o = x; });
+      if (o) mo.push({ name, o, local: null, rest: o.getWorldQuaternion(new THREE.Quaternion()).premultiply(inverse) });
+    }
     if (wear === 'jacket') await wearJacket(model, body).catch((e) => console.error('jacket', e));
     const bone = (re) => { let found = null; model.traverse((o) => { if (!found && re.test(o.name)) found = o; }); return found; };
     // world axis ke bone er parent er hisabe ana
@@ -357,6 +365,8 @@ async function addCharacter(holder, file, wear) {
       if (hip && knee) rig.legs.push({ hip, knee });
       if (shoulder && elbow) rig.arms.push({ shoulder, elbow });
     }
+    for (const m of mo) m.local = m.o.quaternion.clone(); // hat namanor por
+    rig.mo = mo;
     holder.userData.rig = rig;
     holder.add(body);
     return holder;
@@ -432,6 +442,9 @@ function character(type, outfit) {
       const arm = tube(extra, 0, 0, 0, 0.065, 1, top);
       return arm;
     });
+    rig.hands = hands;
+    rig.sleeves = arms;
+    rig.redress = () => { posed = undefined; };
     rig.dress = (pose) => {
       if (posed === pose) return;
       if (model) { bendDress(model, body, Boolean(pose)); posed = pose; }
@@ -486,6 +499,78 @@ function bendDress(model, body, sit) {
   });
 }
 
+// ---- bose hashi (Mixamo "Sitting Laughing" theke) ----
+let laugh = null;
+fetch('/sitlaugh.json').then((r) => r.json()).then((j) => { laugh = j; }).catch((e) => console.error('sitlaugh', e));
+const Q = () => new THREE.Quaternion();
+const qa = Q(), qb = Q(), qBody = Q(), qTorso = Q(), vA = new THREE.Vector3(), vB = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
+const sideways = { 1: Q().setFromAxisAngle(new THREE.Vector3(0, 0, 1), Math.PI / 2), [-1]: Q().setFromAxisAngle(new THREE.Vector3(0, 0, 1), -Math.PI / 2) };
+function laughAt(name, t, out) { // oi har er ghura (rest pose theke)
+  const i = laugh.bones.indexOf(name) * 4, f = t * laugh.fps;
+  const a = Math.min(Math.floor(f), laugh.frames.length - 1), b = Math.min(a + 1, laugh.frames.length - 1);
+  return out.fromArray(laugh.frames[a], i).slerp(qb.fromArray(laugh.frames[b], i), Math.min(f - a, 1));
+}
+function endLaugh(rig) {
+  for (const m of rig.mo || []) m.o.quaternion.copy(m.local);
+  for (const [o, q] of rig.saved || []) o.quaternion.copy(q);
+  rig.saved = null;
+  rig.body.rotation.set(0, 0, 0);
+  rig.body.position.z = 0;
+  rig.redress?.();
+}
+function sitLaugh(p, rig, pose, dt) {
+  const mo = p.userData.mo;
+  if (!mo || !laugh) return;
+  mo.t += dt;
+  const length = (laugh.frames.length - 1) / laugh.fps;
+  if (mo.t >= length || (pose !== 'sit' && pose !== 'swing')) { p.userData.mo = null; endLaugh(rig); return; }
+  const t = mo.t, w = Math.min(1, t / 0.4, (length - t) / 0.4); // dhire shuru, dhire shesh
+  if (rig.mo) { // glb haar (Opurbo)
+    rig.body.getWorldQuaternion(qBody);
+    for (const m of rig.mo) {
+      const want = laughAt(m.name, t, Q()).multiply(m.rest); // body er hisabe
+      m.o.parent.getWorldQuaternion(qa).premultiply(qTorso.copy(qBody).invert()).invert();
+      m.o.quaternion.slerp(want.premultiply(qa), w);
+    }
+    return;
+  }
+  // code e banano chorittro: puro shorir komor theke jhoke
+  rig.saved ||= [...rig.legs.flatMap((l) => [l.hip, l.knee]), ...rig.arms.flatMap((a) => [a.shoulder, a.elbow])].map((o) => {
+    o.rotation.y = 0;
+    return [o, new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, o.rotation.z))];
+  });
+  laughAt('Spine2', t, qTorso);
+  qa.identity().slerp(qTorso, w * (rig.dress ? 0.3 : 0.8));
+  rig.body.quaternion.copy(qa);
+  vA.set(0, 0.92, 0).applyQuaternion(qa);
+  rig.body.position.y += 0.92 - vA.y;
+  rig.body.position.z = -vA.z;
+  const back = qa.clone().invert();
+  rig.legs.forEach(({ hip, knee }, i) => {
+    const name = i ? 'Left' : 'Right';
+    const up = laughAt(name + 'UpLeg', t, Q()), low = laughAt(name + 'Leg', t, Q());
+    knee.quaternion.slerp(up.clone().invert().multiply(low), w);
+    hip.quaternion.slerp(up.premultiply(back), w);
+  });
+  rig.arms.forEach(({ shoulder, elbow }, i) => {
+    const side = i ? 1 : -1, name = i ? 'Left' : 'Right';
+    const up = laughAt(name + 'Arm', t, Q()).multiply(sideways[side]), low = laughAt(name + 'ForeArm', t, Q()).multiply(sideways[side]);
+    elbow.quaternion.slerp(up.clone().invert().multiply(low), w);
+    shoulder.quaternion.slerp(up.premultiply(back), w);
+  });
+  rig.hands?.forEach(({ hand, side }, i) => { // dress er hat
+    const name = side > 0 ? 'Left' : 'Right', from = new THREE.Vector3(side * 0.27, 1.55, 0.02);
+    const to = from.clone()
+      .add(vA.set(side * 0.34, 0, 0).applyQuaternion(laughAt(name + 'Arm', t, Q()).premultiply(back)))
+      .add(vB.set(side * 0.34, 0, 0).applyQuaternion(laughAt(name + 'ForeArm', t, Q()).premultiply(back)));
+    hand.position.lerp(to, w);
+    const dir = hand.position.clone().sub(from), arm = rig.sleeves[i];
+    arm.position.copy(from).addScaledVector(dir, 0.5);
+    arm.scale.y = dir.length();
+    arm.quaternion.setFromUnitVectors(UP, dir.normalize());
+  });
+}
+
 // ---------- Hata / dorano ----------
 const WALK = 3.5, RUN = 8;
 function bend(j, angle) {
@@ -524,8 +609,10 @@ function locomote(p, speed, dt) {
     rig.body.rotation.x = pose === 'ride' ? 0.12 : 0;
     rig.body.rotation.z = 0;
     rig.body.position.y = (p.userData.seat || 0.8) / p.scale.y - 0.92;
+    sitLaugh(p, rig, pose, dt);
     return;
   }
+  if (p.userData.mo) { p.userData.mo = null; endLaugh(rig); } // uthe gele bondho
   rig.body.rotation.z = sin * move * 0.025;
   rig.body.position.y = Math.abs(cos) * move * (0.05 + 0.07 * run) + Math.sin(t * 2) * 0.008 * (1 - move); // nishash
 }
@@ -1676,6 +1763,7 @@ function bubble(p, text) {
 function playEmote(p, e) {
   if (FACES[e]) bubble(p, FACES[e]);
   if (['jump', 'dance', 'cheer'].includes(e)) p.userData.act = { e, t: 0 };
+  if (e === 'laugh' && ['sit', 'swing'].includes(p.userData.pose)) p.userData.mo = { t: 0 }; // bose hashi
 }
 function doEmote(e) {
   if (e === 'jump' && player.userData.act) return;
