@@ -333,6 +333,7 @@ function broadcast(msg, except) {
   for (const c of wss.clients) if (c !== except && c.readyState === WebSocket.OPEN) c.send(text);
 }
 const clamp = (v) => Math.max(-58, Math.min(58, v));
+const clampX = (v) => Math.max(-58, Math.min(82, v)); // purbe boro lake
 
 // ---------- Gari: ek garite ek driver ----------
 const vehicles = [
@@ -396,10 +397,10 @@ wss.on('connection', async (ws, req) => {
     }
     if (m.t === 'unboard') { leaveVehicle(id); return sendVehicles(); }
     if (m.t === 'ball' && [m.x, m.z, m.vx, m.vz].every(Number.isFinite)) {
-      return broadcast({ t: 'ball', x: clamp(m.x), z: clamp(m.z), vx: m.vx, vz: m.vz }, ws);
+      return broadcast({ t: 'ball', x: clampX(m.x), z: clamp(m.z), vx: m.vx, vz: m.vz }, ws);
     }
     if (m.t === 'move' && Number.isFinite(m.x) && Number.isFinite(m.z)) {
-      const p = { ...players.get(id), x: clamp(m.x), z: clamp(m.z),
+      const p = { ...players.get(id), x: clampX(m.x), z: clamp(m.z),
         r: Number.isFinite(m.r) ? m.r : 0, pose: ['sit', 'swing', 'ride'].includes(m.pose) ? m.pose : null };
       players.set(id, p);
       const v = vehicles.find((x) => x.driver === id);
