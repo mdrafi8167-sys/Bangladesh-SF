@@ -207,11 +207,99 @@ async function addModel(parent, file, size, x, y, z, turn = 0) {
     holder.position.set(x, y === null ? height / 2 : y, z); // y null mane matite
     holder.rotation.y = turn;
     parent.add(holder);
+    if (parent.userData.solid && file !== 'bridge.glb') solidify(holder);
     return holder;
   } catch (e) { console.error(file, e); return null; }
 }
 // rigged character (skeleton + animation)
-async function addCharacter(holder, file) {
+// jacket ke opurbo r haar (skeleton) er sathe bedhe dey, tai hat naralei jacket o nore
+let jacketCache = null;
+async function wearJacket(model, body) {
+  if (!(await modelList).includes('jacket.glb')) return;
+  let outfit = null;
+  model.traverse((o) => { if (o.isSkinnedMesh && o.material.name === 'outfit') outfit = o; });
+  if (!outfit) return;
+  cache['jacket.glb'] ||= gltf.loadAsync('/jacket.glb');
+  const jacket = (await cache['jacket.glb']).scene;
+  // jacket er moto A-pose e hat namai
+  const arms = [];
+  model.traverse((o) => {
+    const side = /^LeftArm_/.test(o.name) ? -1 : /^RightArm_/.test(o.name) ? 1 : 0;
+    if (side) arms.push([o, o.quaternion.clone(), side]);
+  });
+  for (const [o, , side] of arms) {
+    body.updateMatrixWorld(true);
+    const axis = new THREE.Vector3(0, 0, 1).applyQuaternion(o.parent.getWorldQuaternion(new THREE.Quaternion()).invert()).normalize();
+    o.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(axis, side * 0.7));
+  }
+  body.updateMatrixWorld(true);
+  outfit.skeleton.update();
+  jacketCache ||= fitJacket(jacket, outfit, model.matrixWorld);
+  for (const { geo, material } of jacketCache) {
+    const mesh = new THREE.SkinnedMesh(geo, material);
+    body.add(mesh);
+    mesh.updateMatrixWorld(true);
+    mesh.bind(new THREE.Skeleton(outfit.skeleton.bones), new THREE.Matrix4());
+    mesh.frustumCulled = false;
+  }
+  for (const [o, rest] of arms) o.quaternion.copy(rest);
+  body.updateMatrixWorld(true);
+}
+function fitJacket(jacket, outfit, toBody) {
+  const src = outfit.geometry, n = src.attributes.position.count;
+  const posed = new Float32Array(n * 3), v = new THREE.Vector3();
+  for (let i = 0; i < n; i++) outfit.getVertexPosition(i, v).applyMatrix4(outfit.matrixWorld).toArray(posed, i * 3);
+  const shirt = new THREE.BufferGeometry();
+  shirt.setAttribute('position', new THREE.BufferAttribute(posed, 3));
+  shirt.setIndex(src.index);
+  shirt.computeVertexNormals();
+  const nrm = shirt.attributes.normal, CELL = 0.08, grid = new Map();
+  const key = (x, y, z) => x + ',' + y + ',' + z;
+  for (let i = 0; i < n; i++) {
+    const k = key(...[0, 1, 2].map((a) => Math.floor(posed[i * 3 + a] / CELL)));
+    (grid.get(k) || grid.set(k, []).get(k)).push(i);
+  }
+  const nearest = (p) => {
+    const c = [p.x, p.y, p.z].map((q) => Math.floor(q / CELL));
+    let best = 0, bd = Infinity;
+    for (let r = 1; r <= 9 && bd === Infinity; r += 2) {
+      for (let x = -r; x <= r; x++) for (let y = -r; y <= r; y++) for (let z = -r; z <= r; z++) {
+        for (const i of grid.get(key(c[0] + x, c[1] + y, c[2] + z)) || []) {
+          const d = (posed[i * 3] - p.x) ** 2 + (posed[i * 3 + 1] - p.y) ** 2 + (posed[i * 3 + 2] - p.z) ** 2;
+          if (d < bd) { bd = d; best = i; }
+        }
+      }
+    }
+    return best;
+  };
+  const si = src.attributes.skinIndex, sw = src.attributes.skinWeight, out = [];
+  jacket.updateMatrixWorld(true);
+  jacket.traverse((o) => {
+    if (!o.isMesh) return;
+    const geo = o.geometry.clone().applyMatrix4(o.matrixWorld);
+    const pos = geo.attributes.position, index = [], weight = [];
+    for (let i = 0; i < pos.count; i++) {
+      v.fromBufferAttribute(pos, i).multiplyScalar(0.62);
+      v.y += 1.237;
+      v.applyMatrix4(toBody);
+      const j = nearest(v);
+      const nx = nrm.getX(j), ny = nrm.getY(j), nz = nrm.getZ(j);
+      const depth = (v.x - posed[j * 3]) * nx + (v.y - posed[j * 3 + 1]) * ny + (v.z - posed[j * 3 + 2]) * nz;
+      const push = Math.max(0, 0.016 - depth); // shirt er baire thele dao
+      pos.setXYZ(i, v.x + nx * push, v.y + ny * push, v.z + nz * push);
+      index.push(si.getX(j), si.getY(j), si.getZ(j), si.getW(j));
+      weight.push(sw.getX(j), sw.getY(j), sw.getZ(j), sw.getW(j));
+    }
+    geo.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(index, 4));
+    geo.setAttribute('skinWeight', new THREE.Float32BufferAttribute(weight, 4));
+    geo.computeVertexNormals();
+    const material = o.material.clone();
+    material.side = THREE.DoubleSide;
+    out.push({ geo, material });
+  });
+  return out;
+}
+async function addCharacter(holder, file, wear) {
   if (!(await modelList).includes(file)) return null;
   cache[file] ||= gltf.loadAsync('/' + file);
   try {
@@ -222,12 +310,17 @@ async function addCharacter(holder, file) {
     const scale = 2.1 / Math.max(b.max.y - b.min.y, 0.001); // onno character er soman
     model.scale.multiplyScalar(scale);
     model.position.y -= b.min.y * scale;
-    model.traverse((o) => { if (o.isMesh) o.frustumCulled = false; });
+    model.traverse((o) => {
+      if (!o.isMesh) return;
+      o.frustumCulled = false;
+      if (/cornea/i.test(o.material.name)) o.visible = false; // chokh kalo dekhay
+    });
     // T-pose theke hat namano, tarpor joint gulo rig e rakha
     holder.updateMatrixWorld(true);
     model.updateMatrixWorld(true);
     const body = new THREE.Group();
     body.add(model);
+    if (wear === 'jacket') await wearJacket(model, body).catch((e) => console.error('jacket', e));
     const bone = (re) => { let found = null; model.traverse((o) => { if (!found && re.test(o.name)) found = o; }); return found; };
     // world axis ke bone er parent er hisabe ana
     const local = (o, x, y, z) => {
@@ -237,7 +330,7 @@ async function addCharacter(holder, file) {
     const turn = (o, axis, angle) => o.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(axis, angle));
     for (const [side, re] of [[-1, /^LeftArm_/], [1, /^RightArm_/]]) {
       const o = bone(re);
-      if (o) turn(o, local(o, 0, 0, 1), side * 1.3);
+      if (o) turn(o, local(o, 0, 0, 1), side * 1.44); // hat shorirer pashe
     }
     const jointOf = (re) => { const o = bone(re); return o && { o, rest: o.quaternion.clone(), axis: local(o, 1, 0, 0) }; };
     const rig = { body, legs: [], arms: [], phase: 0, speed: 0 };
@@ -255,7 +348,7 @@ async function addCharacter(holder, file) {
 function character(type, outfit) {
   const p = new THREE.Group();
   if (type === 'opurbo') {
-    p.userData.ready = addCharacter(p, 'opurbo.glb');
+    p.userData.ready = addCharacter(p, 'opurbo.glb', outfit);
     return p;
   }
   const female = type === 'female';
@@ -619,6 +712,27 @@ $('guest').onclick = () => login('guest');
 
 // ---------- Game ----------
 const world = newScene();
+world.userData.solid = true; // er bhetorer jinish er vitor diye jawa jabe na
+const cells = new Set(); // 0.4 unit er ghor, jekhane kichu ache
+const CELL = 0.4, cellKey = (x, z) => Math.floor(x / CELL) * 4096 + Math.floor(z / CELL);
+function solidify(obj) {
+  obj.updateMatrixWorld(true);
+  const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), q = new THREE.Vector3();
+  obj.traverse((o) => {
+    if (!o.isMesh || o.userData.no) return;
+    const pos = o.geometry.attributes.position, index = o.geometry.index;
+    const count = index ? index.count : pos.count;
+    for (let i = 0; i + 2 < count; i += 3) {
+      [a, b, c].forEach((p, k) => p.fromBufferAttribute(pos, index ? index.getX(i + k) : i + k).applyMatrix4(o.matrixWorld));
+      if (Math.max(a.y, b.y, c.y) < 0.45 || Math.min(a.y, b.y, c.y) > 1.8) continue; // komor porjonto
+      const n = Math.min(40, Math.max(1, Math.ceil(Math.max(a.distanceTo(b), a.distanceTo(c), b.distanceTo(c)) / 0.3)));
+      for (let u = 0; u <= n; u++) for (let v = 0; u + v <= n; v++) {
+        q.set(0, 0, 0).addScaledVector(a, u / n).addScaledVector(b, v / n).addScaledVector(c, 1 - (u + v) / n);
+        if (q.y > 0.45 && q.y < 1.8) cells.add(cellKey(q.x, q.z));
+      }
+    }
+  });
+}
 // DU map: -z = uttor, x = purbo. Jayga gulo andaj
 const PLACES = [['Charukola', 8, -22, '#a8432f'], ['TSC', 8, -11, '#d8c9a3'], ['Raju', 11, -4, '#6b4a9e'],
   ['Central Library', -10, -16, '#1f6f8b'], ['Arts Building', -11, -6, '#c7604a'], ['Modhur Canteen', -7, 4, '#c8892a'],
@@ -641,7 +755,7 @@ for (const [x, z] of [[-24, 20], [22, 30], [-15, -12]]) addModel(world, 'trees.g
 const map = $('map'), pen = map.getContext('2d');
 map.onclick = () => map.classList.toggle('big');
 function drawMap() {
-  const at = (v) => (v + 60) * (map.width / 120);
+  const at = (v) => (v + 88) * (map.width / 176);
   const big = map.classList.contains('big');
   pen.setTransform(1, 0, 0, 1, 0, 0);
   pen.fillStyle = '#e9e3cf';
@@ -653,7 +767,7 @@ function drawMap() {
   pen.fillRect(at(-56), at(-23), at(-34) - at(-56), at(23) - at(-23));
   pen.fillStyle = '#2f86b8'; // lake
   pen.beginPath();
-  pen.arc(at(44), at(2), at(12) - at(0), 0, 7);
+  pen.arc(at(LAKE.x), at(LAKE.z), at(LAKE.r) - at(0), 0, 7);
   pen.fill();
   pen.fillStyle = '#e3a12b'; // dokan
   pen.fillRect(at(-4) - 5, at(-2) - 5, 10, 10);
@@ -681,7 +795,7 @@ const others = new Map();
 
 // boro elaka
 const ground = world.children.find((o) => o.geometry?.type === 'BoxGeometry' && o.geometry.parameters.width === 80);
-ground.scale.set(1.75, 1, 1.75);
+ground.scale.set(2.2, 1, 2.2);
 const grassCanvas = document.createElement('canvas');
 grassCanvas.width = grassCanvas.height = 128;
 {
@@ -695,7 +809,7 @@ grassCanvas.width = grassCanvas.height = 128;
 }
 const grass = new THREE.CanvasTexture(grassCanvas);
 grass.wrapS = grass.wrapT = THREE.RepeatWrapping;
-grass.repeat.set(30, 30);
+grass.repeat.set(38, 38);
 grass.colorSpace = THREE.SRGBColorSpace;
 ground.material = new THREE.MeshLambertMaterial({ map: grass });
 
@@ -745,37 +859,38 @@ const roll = { vx: 0, vz: 0 };
 tube(world, -41, 0.06, -9, 2.6, 0.08, '#8e44ad');
 
 // ---- Lake (purbo) ----
-const water = new THREE.Mesh(new THREE.CircleGeometry(12, 48), new THREE.MeshStandardMaterial({ color: '#2f86b8', roughness: 0.15, metalness: 0.35 }));
+const LAKE = { x: 54, z: 2, r: 22 };
+const water = new THREE.Mesh(new THREE.CircleGeometry(LAKE.r, 64), new THREE.MeshStandardMaterial({ color: '#2f86b8', roughness: 0.15, metalness: 0.35 }));
 water.rotation.x = -Math.PI / 2;
-water.position.set(44, 0.05, 2);
+water.position.set(LAKE.x, 0.05, LAKE.z);
 world.add(water);
-const shore = new THREE.Mesh(new THREE.RingGeometry(12, 13.2, 48), mat('#cbb98a'));
+const shore = new THREE.Mesh(new THREE.RingGeometry(LAKE.r, LAKE.r + 1.2, 64), mat('#cbb98a'));
 shore.rotation.x = -Math.PI / 2;
-shore.position.set(44, 0.06, 2);
+shore.position.set(LAKE.x, 0.06, LAKE.z);
 world.add(shore);
 const ripples = [0, 1, 2].map((i) => {
   const r = new THREE.Mesh(new THREE.TorusGeometry(1, 0.04, 6, 40), new THREE.MeshBasicMaterial({ color: '#bfe6f5', transparent: true }));
   r.rotation.x = Math.PI / 2;
-  r.position.set(40 + i * 4, 0.1, -2 + i * 3);
+  r.position.set(LAKE.x - 10 + i * 9, 0.1, i === 1 ? 14 : -10 + i * 3);
   world.add(r);
   return r;
 });
 // ful gach ar ful
 for (let i = 0; i < 90; i++) {
-  const a = (i / 90) * Math.PI * 2, d = 14 + (i % 3) * 0.7, x = 44 + Math.cos(a) * d, z = 2 + Math.sin(a) * d;
-  if (x > 58 || Math.abs(z - 2) < 3.2) continue; // bridge er mukh khali
+  const a = (i / 90) * Math.PI * 2, d = LAKE.r + 2 + (i % 3) * 0.7, x = LAKE.x + Math.cos(a) * d, z = LAKE.z + Math.sin(a) * d;
+  if (Math.abs(z - LAKE.z) < 3.5) continue; // bridge er mukh khali
   tube(world, x, 0.25, z, 0.04, 0.5, '#3f7f3c');
   ball(world, x, 0.55, z, 0.2, ['#e74c6f', '#f5c542', '#ffffff', '#b05fd1', '#ff7a2f'][i % 5]);
 }
-for (const [x, z, c] of [[31, -13, '#e8463c'], [56, -13, '#f5c542'], [31, 18, '#b05fd1'], [56, 18, '#e8463c'], [44, -16, '#ff8fb1']]) {
+for (const [x, z, c] of [[32, -20, '#e8463c'], [77, -20, '#f5c542'], [32, 24, '#b05fd1'], [77, 24, '#e8463c'], [54, -28, '#ff8fb1']]) {
   tube(world, x, 1.4, z, 0.25, 2.8, '#7a5134');
   for (const [dx, dy, r] of [[0, 3.5, 1.5], [-1, 3, 1], [1, 3.1, 1]]) ball(world, x + dx, dy, z, r, c);
 }
-for (const [x, z] of [[29, 9], [34, -9], [34, 13]]) bench(x, z, Math.atan2(44 - x, 2 - z));
-for (const x of [-28, 27]) for (let z = -30; z <= 30; z += 15) tree(world, x, z > 25 ? 30 : z + 4);
+for (const [x, z] of [[29, 9], [34, -16], [34, 20], [54, 29]]) bench(x, z, Math.atan2(LAKE.x - x, LAKE.z - z));
+for (const x of [-28, 27]) for (let z = -30; z <= 30; z += 15) if (x < 0 || Math.abs(z + 2) > 4) tree(world, x, z > 25 ? 30 : z + 4);
 
 // ---- Bridge: lake er upor, 2 jon pashapashi jete pare ----
-const BR = { x: 43.5, z: 2, half: 11, ramp: 4, h: 1.6, w: 1.8 };
+const BR = { x: LAKE.x, z: LAKE.z, half: 21, ramp: 4, h: 1.6, w: 1.8 };
 function deckY(x, z) {
   const d = Math.abs(x - BR.x) - BR.half;
   if (Math.abs(z - BR.z) > BR.w || d >= BR.ramp) return 0;
@@ -790,11 +905,38 @@ addModel(world, 'bridge.glb', BR.half * 2, BR.x, null, BR.z).then((m) => {
   const k = (BR.half * 2) / 83; // model: lomba 83, deck 3.07 uchu, chowra 3.22
   const sy = BR.h / (3.07 * k);
   m.scale.set(1, sy, 4.2 / (3.22 * k));
+  // model er choto lamp gula kete fela (notun lamppost niche)
+  m.updateMatrixWorld(true);
+  const low = new THREE.Box3().setFromObject(m).min.y, v = new THREE.Vector3();
+  m.traverse((o) => {
+    if (!o.isMesh) return;
+    const geo = o.geometry.clone(), pos = geo.attributes.position, keep = [];
+    const idx = geo.index ? [...geo.index.array] : [...Array(pos.count).keys()];
+    for (let i = 0; i < idx.length; i += 3) {
+      const tall = [0, 1, 2].some((j) => (v.fromBufferAttribute(pos, idx[i + j]).applyMatrix4(o.matrixWorld).y - low) / (k * sy) > 3.68);
+      if (!tall) keep.push(idx[i], idx[i + 1], idx[i + 2]);
+    }
+    geo.setIndex(keep);
+    o.geometry = geo;
+  });
   m.position.y *= sy;
 });
-// pash diye hothat utha/pora jabe na
-function walk(p, nx, nz) {
-  const here = deckY(p.x, p.z), ok = (x, z) => Math.abs(deckY(x, z) - here) < 0.6;
+// koto ta vitore dhuke ache (0 = faka jayga)
+function solidAt(x, z, rad) {
+  if (deckY(x, z) > 0) return 0;
+  let n = 0;
+  for (const [dx, dz] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [0.7, 0.7], [-0.7, 0.7], [0.7, -0.7], [-0.7, -0.7]]) {
+    if (cells.has(cellKey(x + dx * rad, z + dz * rad))) n++;
+  }
+  for (const ride of rides.values()) if (ride.driver !== myId && Math.hypot(x - ride.group.position.x, z - ride.group.position.z) < rad + 1.2) n += 9;
+  for (const o of others.values()) if (!o.userData.pose && Math.hypot(x - o.position.x, z - o.position.z) < rad + 0.35) n += 9;
+  return n;
+}
+const inWater = (x, z) => Math.hypot(x - LAKE.x, z - LAKE.z) < LAKE.r - 0.3 && !(Math.abs(z - BR.z) <= BR.w && Math.abs(x - BR.x) < BR.half + BR.ramp);
+// pash diye hothat utha/pora jabe na, pani ba kono jinish er vitor o na
+function walk(p, nx, nz, rad = 0.4) {
+  const here = deckY(p.x, p.z), stuck = solidAt(p.x, p.z, rad);
+  const ok = (x, z) => Math.abs(deckY(x, z) - here) < 0.6 && !inWater(x, z) && solidAt(x, z, rad) <= stuck;
   if (ok(nx, nz)) { p.x = nx; p.z = nz; }
   else if (ok(nx, p.z)) p.x = nx;
   else if (ok(p.x, nz)) p.z = nz;
@@ -885,6 +1027,78 @@ function liveSmoke(dt) {
   }
 }
 
+// ---- Lamppost (rate jole, dine bondho) ----
+const bulbMat = new THREE.MeshBasicMaterial({ color: '#dfe3e6' });
+const glowCanvas = document.createElement('canvas');
+glowCanvas.width = glowCanvas.height = 64;
+{
+  const g = glowCanvas.getContext('2d'), fade = g.createRadialGradient(32, 32, 2, 32, 32, 32);
+  fade.addColorStop(0, 'rgba(255,214,140,1)');
+  fade.addColorStop(1, 'rgba(255,190,90,0)');
+  g.fillStyle = fade;
+  g.fillRect(0, 0, 64, 64);
+}
+const glowTex = new THREE.CanvasTexture(glowCanvas);
+const glowOpts = { map: glowTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending };
+const poolMat = new THREE.MeshBasicMaterial({ ...glowOpts, opacity: 0.45 }), haloMat = new THREE.SpriteMaterial(glowOpts);
+const lamps = [], glows = [];
+function lamppost(x, z, side, y = 0) { // side: matha kon dike jhukbe (z ba x er disha)
+  const g = new THREE.Group();
+  g.position.set(x, y, z);
+  g.rotation.y = side;
+  g.userData.lamp = true;
+  tube(g, 0, 0.35, 0, 0.17, 0.7, '#2f5d46'); // gorar rong
+  tube(g, 0, 2.9, 0, 0.09, 5.8, '#8d9499');
+  box(g, 0, 5.75, 0.5, 0.09, 0.09, 1.1, '#8d9499').rotation.x = -0.2;
+  box(g, 0, 5.82, 1.15, 0.36, 0.16, 0.6, '#565d63'); // matha
+  const bulb = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.07, 0.46), bulbMat);
+  bulb.position.set(0, 5.71, 1.15);
+  const halo = new THREE.Sprite(haloMat);
+  halo.scale.setScalar(2.2);
+  halo.position.set(0, 5.65, 1.15);
+  const pool = new THREE.Mesh(new THREE.PlaneGeometry(y ? 3.6 : 7, y ? 3.6 : 7), poolMat);
+  pool.rotation.x = -Math.PI / 2;
+  pool.position.set(0, 0.08, 1.15);
+  bulb.userData.no = pool.userData.no = true;
+  g.add(bulb, halo, pool);
+  glows.push(halo, pool);
+  world.add(g);
+  if (!y) solidify(g);
+  lamps.push(new THREE.Vector3(x + Math.sin(side) * 1.15, y + 5.4, z + Math.cos(side) * 1.15));
+}
+for (const z of [-19, -8, 6, 17]) for (const x of [-21, -7, 10, 22]) lamppost(x, z + 1.9, Math.PI);
+for (const z of [-28, 28]) lamppost(1.1, z, Math.PI / 2);
+for (const x of [-35.5, -55]) for (const z of [-11, 11]) lamppost(x, z, x < -45 ? Math.PI / 2 : -Math.PI / 2); // park
+for (const [x, z] of [[30, -9], [30, 13], [42, -27], [66, -25], [42, 31], [66, 29]]) lamppost(x, z, Math.atan2(LAKE.x - x, LAKE.z - z)); // lake
+for (let x = BR.x - 18; x <= BR.x + 18; x += 9) { // bridge er dui pashe
+  lamppost(x, BR.z - 2.15, 0, BR.h);
+  lamppost(x + 4.5, BR.z + 2.15, Math.PI, BR.h);
+}
+const nearLamp = new THREE.PointLight('#ffcf8a', 0, 16, 1.4);
+world.add(nearLamp);
+let night = null, clockTick = 0;
+function dayNight(dt) {
+  if (night) { // shobcheye kacher lamp asol alo dey
+    let best = lamps[0];
+    for (const l of lamps) if (l.distanceToSquared(player.position) < best.distanceToSquared(player.position)) best = l;
+    nearLamp.position.copy(best);
+  }
+  if ((clockTick -= dt) > 0) return;
+  clockTick = 20;
+  const d = new Date(), h = d.getHours() + d.getMinutes() / 60, now = h >= 17.5 || h < 6.3; // phone er somoy
+  if (now === night) return;
+  night = now;
+  for (const g of glows) g.visible = night;
+  bulbMat.color.set(night ? '#fff0c4' : '#dfe3e6');
+  nearLamp.intensity = night ? 40 : 0;
+  world.background.set(night ? '#101a33' : '#bfd9ee');
+  world.fog.color.set(night ? '#101a33' : '#d6dfe2');
+  sun.intensity = night ? 0.45 : 2.4;
+  sun.color.set(night ? '#9db4ff' : '#ffffff');
+  hemi.intensity = night ? 0.55 : 1.5;
+  for (const m of shiny) m.envMapIntensity = night ? 0.15 : 1;
+}
+
 // ---- Gari ----
 const VEH = { rickshaw: { size: 5.5, seat: 1.25, front: 0.7, speed: 7 }, cng: { size: 5, seat: 1.15, front: 0.9, speed: 13 } };
 const rides = new Map(); // id -> {type, driver, group}
@@ -932,7 +1146,7 @@ function findAction() {
     const ride = myRide();
     ride.driver = null;
     player.userData.pose = null;
-    walk(player.position, clamp(player.position.x + Math.cos(player.rotation.y) * 2.6), clamp(player.position.z - Math.sin(player.rotation.y) * 2.6));
+    walk(player.position, clampX(player.position.x + Math.cos(player.rotation.y) * 2.6), clamp(player.position.z - Math.sin(player.rotation.y) * 2.6));
   } };
   if (player.userData.pose) return { label: 'Otho', run: () => {
     player.userData.pose = null;
@@ -964,6 +1178,7 @@ $('act').onclick = () => action?.run();
 
 function liveWorld(dt) {
   const t = performance.now() / 1000;
+  ripple.offset.set(t * 0.015, t * 0.01); // pani nore
   ripples.forEach((r, i) => {
     const k = (t * 0.35 + i / 3) % 1;
     r.scale.setScalar(0.3 + k * 2.5);
@@ -1282,7 +1497,8 @@ world.background = new THREE.Color('#bfd9ee');
 world.fog = new THREE.Fog('#d6dfe2', 45, 110);
 const sun = world.children.find((o) => o.isDirectionalLight);
 sun.intensity = 2.4;
-world.children.find((o) => o.isHemisphereLight).intensity = 1.5;
+const hemi = world.children.find((o) => o.isHemisphereLight);
+hemi.intensity = 1.5;
 world.add(sun.target);
 sun.shadow.mapSize.set(1024, 1024);
 Object.assign(sun.shadow.camera, { left: -22, right: 22, top: 22, bottom: -22, near: 1, far: 70 });
@@ -1300,6 +1516,129 @@ function markShadows(dt) { // notun model/player ashle tader o chhaya
   world.traverse((o) => { if (o.isMesh) { o.receiveShadow = true; o.castShadow = o !== ground && o !== water && !o.userData.no; } });
 }
 applyShadows();
+
+// stuff gula solid (matir upor uchu jinish)
+const open = new Set([ground, water, shore, ball3d, ...ripples, ...swings.map((s) => s.pivot)]);
+for (const o of world.children) if (!open.has(o) && !o.userData.lamp) solidify(o);
+
+// ---- PBR texture: rong (albedo), roughness, normal ----
+function normalMap(height, strength) { // height(x, y) 0..1 theke normal texture
+  const N = 128, c = document.createElement('canvas');
+  c.width = c.height = N;
+  const g = c.getContext('2d'), img = g.createImageData(N, N);
+  const h = new Float32Array(N * N);
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) h[y * N + x] = height(x, y);
+  const at = (x, y) => h[((y + N) % N) * N + ((x + N) % N)]; // kinara jora lage
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const nx = (at(x - 1, y) - at(x + 1, y)) * strength, ny = (at(x, y + 1) - at(x, y - 1)) * strength;
+    const len = Math.hypot(nx, ny, 1), i = (y * N + x) * 4;
+    img.data.set([(nx / len) * 127 + 128, (ny / len) * 127 + 128, (1 / len) * 127 + 128, 255], i);
+  }
+  g.putImageData(img, 0, 0);
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  return tex;
+}
+// eki height theke halka-gadho rong ar moshrin-khoshkhose bhab
+function grey(height, from, to, srgb) {
+  const N = 128, c = document.createElement('canvas');
+  c.width = c.height = N;
+  const g = c.getContext('2d'), img = g.createImageData(N, N);
+  const h = [];
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) h.push(height(x, y));
+  const min = Math.min(...h), span = Math.max(...h) - min || 1;
+  h.forEach((v, i) => {
+    const k = (from + (to - from) * ((v - min) / span)) * 255;
+    img.data.set([k, k, k, 255], i * 4);
+  });
+  g.putImageData(img, 0, 0);
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  if (srgb) tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+function surface(height, strength, dark, roughLow, roughHigh) {
+  return { normalMap: normalMap(height, strength), map: grey(height, dark, 1, true), roughnessMap: grey(height, roughHigh, roughLow) };
+}
+const noise = (size) => { // tile hoy emon noise
+  const n = 128 / size, v = Array.from({ length: n * n }, Math.random);
+  const ease = (t) => t * t * (3 - 2 * t);
+  return (x, y) => {
+    const i = Math.floor(x / size), j = Math.floor(y / size), u = ease(x / size - i), w = ease(y / size - j);
+    const p = (a, b) => v[(b % n) * n + (a % n)];
+    return (p(i, j) * (1 - u) + p(i + 1, j) * u) * (1 - w) + (p(i, j + 1) * (1 - u) + p(i + 1, j + 1) * u) * w;
+  };
+};
+const fine = noise(2), mid = noise(8), big = noise(32), TAU = Math.PI * 2;
+const SURFACES = {
+  grass: surface((x, y) => fine(x, y) * 0.7 + mid(x, y) * 0.5, 2, 0.8, 0.85, 1),
+  road: surface((x, y) => fine(x, y) * 0.35 + mid(x, y) * 0.3 + big(x, y) * 0.3, 2, 0.82, 0.8, 1),
+  wood: surface((x, y) => Math.sin((y / 128) * TAU * 12 + mid(x, y) * 4) * 0.35 + fine(x, y) * 0.15, 2, 0.7, 0.5, 0.8),
+  brick: surface((x, y) => {
+    const row = Math.floor(y / 16), bx = (x + (row % 2) * 16) % 32;
+    return (y % 16 < 2 || bx < 2 ? 0 : 0.8) + fine(x, y) * 0.2;
+  }, 2.5, 0.65, 0.7, 0.95),
+  leaf: surface((x, y) => mid(x, y) * 0.8 + fine(x, y) * 0.4, 4, 0.65, 0.65, 0.9),
+  metal: surface((x, y) => fine(x, y) * 0.2 + big(x, y) * 0.3, 0.6, 0.9, 0.3, 0.55),
+};
+const water3 = normalMap((x, y) => Math.sin(((x * 3 + y) / 128) * TAU) * 0.3 + Math.sin(((y * 4 - x * 2) / 128) * TAU) * 0.2 + big(x, y) * 0.8, 3);
+// pani ar dhatu te akash er protifolon
+const skyCanvas = document.createElement('canvas');
+skyCanvas.width = 256; skyCanvas.height = 128;
+{
+  const g = skyCanvas.getContext('2d'), fade = g.createLinearGradient(0, 0, 0, 128);
+  for (const [at, c] of [[0, '#5b93d6'], [0.48, '#e4f0fa'], [0.55, '#7d8f62'], [1, '#3d4a30']]) fade.addColorStop(at, c);
+  g.fillStyle = fade;
+  g.fillRect(0, 0, 256, 128);
+}
+const sky = new THREE.CanvasTexture(skyCanvas);
+sky.mapping = THREE.EquirectangularReflectionMapping;
+sky.colorSpace = THREE.SRGBColorSpace;
+const shiny = []; // rate protifolon komate hoy
+function textures(kind, rx, ry) {
+  const out = {};
+  for (const [name, tex] of Object.entries(SURFACES[kind])) {
+    const t = tex.clone();
+    t.repeat.set(rx, ry);
+    t.needsUpdate = true;
+    out[name] = t;
+  }
+  return out;
+}
+const KINDS = { wood: ['#7a5134', '#8a5a34', '#9b6a3c', '#6b4526', '#d9b98a'], road: ['#c9bfa5', '#d8c9a3', '#d9d4c5', '#cbb98a'],
+  grass: ['#6fae4c', '#4c8f36', '#3f7f3c'], brick: ['#2e7d6b'],
+  metal: ['#8d9499', '#565d63', '#555555', '#444444', '#bfc5c9', '#2f5d46', '#c0392b'] };
+const bumpy = {}; // eki jinish bar bar na banano
+for (const o of world.children.flatMap((c) => { const list = []; c.traverse((m) => m.isMesh && list.push(m)); return list; })) {
+  const color = Object.keys(mats).find((k) => mats[k] === o.material);
+  if (!color) continue; // glb model er nijer texture thake
+  const p = o.geometry.parameters;
+  const leaf = o.geometry.type === 'SphereGeometry' && p.radius >= 0.8;
+  const kind = leaf ? 'leaf' : Object.keys(KINDS).find((k) => KINDS[k].includes(color));
+  if (!kind) continue;
+  let rx = 3, ry = 2;
+  if (!leaf && p.width) { // lomba jinish e texture tene lomba hobe na
+    const size = [p.width, p.height, p.depth ?? 0].sort((a, b) => b - a);
+    rx = Math.max(1, Math.round(size[0] / 2));
+    ry = Math.max(1, Math.round(size[1] / 2));
+    if (p.depth > p.width && p.height < 0.1) [rx, ry] = [ry, rx];
+  }
+  const key = [color, kind, rx, ry].join();
+  if (!bumpy[key]) {
+    const metal = kind === 'metal';
+    bumpy[key] = new THREE.MeshStandardMaterial({ color, roughness: 1, metalness: metal ? 0.6 : 0, ...textures(kind, rx, ry) });
+    if (metal) { bumpy[key].envMap = sky; shiny.push(bumpy[key]); }
+  }
+  o.material = bumpy[key];
+}
+const soil = textures('grass', 38, 38);
+ground.material = new THREE.MeshStandardMaterial({ map: grass, normalMap: soil.normalMap, roughnessMap: soil.roughnessMap, metalness: 0 });
+const ripple = water3;
+ripple.repeat.set(7, 7);
+Object.assign(water.material, { normalMap: ripple, envMap: sky, roughness: 0.08, metalness: 0.5 });
+water.material.normalScale.set(0.5, 0.5);
+water.material.needsUpdate = true;
+shiny.push(water.material);
 
 function setPlaying(on) {
   playing = on;
@@ -1366,6 +1705,7 @@ cv.addEventListener('pointerup', stop);
 cv.addEventListener('pointercancel', stop);
 
 const clamp = (v) => Math.max(-58, Math.min(58, v));
+const clampX = (v) => Math.max(-58, Math.min(82, v));
 const clock = new THREE.Clock();
 // bridge er upor thakle uchute (jump soho)
 function ground3(p) { p.position.y = (p.userData.act ? p.position.y : 0) + deckY(p.position.x, p.position.z); }
@@ -1392,7 +1732,7 @@ renderer.setAnimationLoop(() => {
   vz += (mz * top - vz) * k;
   if (sitting) vx = vz = 0;
   const ox = player.position.x, oz = player.position.z;
-  walk(player.position, clamp(ox + vx * dt), clamp(oz + vz * dt));
+  walk(player.position, clampX(ox + vx * dt), clamp(oz + vz * dt), ride ? 1.1 : 0.4);
   const moved = Math.hypot(player.position.x - ox, player.position.z - oz) / Math.max(dt, 0.001);
   $('knob').style.transform = `translate(${dx * 34}px, ${dz * 34}px)`;
   if ((dx || dz) && !sitting) turnTo(player, Math.atan2(mx, mz), ride ? dt * 0.3 : dt);
@@ -1415,6 +1755,7 @@ renderer.setAnimationLoop(() => {
   sun.target.position.set(player.position.x, 0, player.position.z);
   liveWorld(dt);
   markShadows(dt);
+  dayNight(dt);
   timer += dt;
   if (timer > 0.1 && myId) {
     timer = 0;
