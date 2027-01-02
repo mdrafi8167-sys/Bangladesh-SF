@@ -320,6 +320,25 @@ function fitJacket(jacket, outfit, toBody) {
   });
   return out;
 }
+// real manusher jnno charpasher alo (akash, mati, ekta naram light) - chamra, chul, chokh e abha
+const studio = (() => {
+  const cv = document.createElement('canvas');
+  cv.width = 256; cv.height = 128;
+  const g = cv.getContext('2d'), sky = g.createLinearGradient(0, 0, 0, 128);
+  [[0, '#8fb4dd'], [0.45, '#e9eef2'], [0.55, '#a89a84'], [1, '#4a4036']].forEach(([at, c]) => sky.addColorStop(at, c));
+  g.fillStyle = sky;
+  g.fillRect(0, 0, 256, 128);
+  for (const [x, y, r, c] of [[64, 36, 30, '#fff6e6'], [190, 44, 20, '#dce9ff']]) { // samner norom light
+    const light = g.createRadialGradient(x, y, 0, x, y, r);
+    light.addColorStop(0, c); light.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = light;
+    g.fillRect(x - r, y - r, r * 2, r * 2);
+  }
+  const map = new THREE.CanvasTexture(cv);
+  map.mapping = THREE.EquirectangularReflectionMapping;
+  map.colorSpace = THREE.SRGBColorSpace;
+  return map;
+})();
 async function addCharacter(holder, file, wear) {
   if (!(await modelList).includes(file)) return null;
   cache[file] ||= gltf.loadAsync('/' + file);
@@ -335,6 +354,13 @@ async function addCharacter(holder, file, wear) {
       if (!o.isMesh) return;
       o.frustumCulled = false;
       if (/cornea/i.test(o.material.name)) o.visible = false; // chokh kalo dekhay
+      if (file === 'nila.glb') {
+        const m = o.material;
+        m.envMap = studio;
+        m.envMapIntensity = m.name === 'body_eyes' ? 0.9 : 0.5;
+        if (m.name === 'body_eyes') { m.roughness = 0.12; m.roughnessMap = null; } // chokher chokchoke bhab
+        for (const t of [m.map, m.normalMap]) if (t) t.anisotropy = 4;
+      }
     });
     // T-pose theke hat namano, tarpor joint gulo rig e rakha
     holder.updateMatrixWorld(true);
