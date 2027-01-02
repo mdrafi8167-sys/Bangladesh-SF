@@ -376,12 +376,13 @@ async function addCharacter(holder, file, wear) {
     return holder;
   } catch (e) { console.error(file, e); return null; }
 }
+const realBody = (holder) => addCharacter(holder, 'opurbo.glb');
 const looks = {}; // 'custom-<id>-<v>' -> banano chorittrer data
 function character(type, outfit) {
   const p = new THREE.Group();
   if (type.startsWith('custom-')) { // nijer banano
     looks[type] ||= api('/api/getlook', { token, id: type.split('-')[1] }).then((j) => j.look);
-    p.userData.ready = looks[type].then((cfg) => buildCustom(p, cfg)).catch((e) => { delete looks[type]; console.error('look', e); return null; });
+    p.userData.ready = looks[type].then((cfg) => buildCustom(p, cfg, realBody)).catch((e) => { delete looks[type]; console.error('look', e); return null; });
     return p;
   }
   if (type === 'opurbo' || type === 'scarlet') { // haar wala 3D chorittro
@@ -854,7 +855,7 @@ const panels = {
     row(n, me.char === id ? 'Selected' : 'Select', me.char === id ? null : () => act('/api/char', { char: id }))),
     row('Nijer Character', me.char.startsWith('custom-') ? 'Bodlao' : 'Banao', customize),
     ...(me.hasLook && !me.char.startsWith('custom-') ? [row('Age banano ta', 'Select', () => act('/api/char', { char: 'custom' }))] : []),
-    line('Opurbo model: Md tahin khan (Sketchfab), CC BY 4.0'),
+    line('Opurbo model: Md tahin khan (Sketchfab), CC BY 4.0 (nijer character er body te-o)'),
     line('Scarlet model: agra_aoe (Sketchfab), CC BY 4.0, rig added'),
     line('Maple tree: atrodler, Lavender: PropShop, Flowers: tojamerlin (Sketchfab), CC BY 4.0')],
   Shop: () => Object.keys(PRICE).filter((i) => PRICE[i]).map((i) =>
@@ -867,7 +868,7 @@ async function customize() {
   catch (e) { return alert(e.message); }
   openName = null;
   $('panel').hidden = true;
-  openCreator({ saved, locomote, save: async (look) => show((await api('/api/savelook', { token, look })).profile) });
+  openCreator({ saved, locomote, realBody, save: async (look) => show((await api('/api/savelook', { token, look })).profile) });
 }
 function openPanel(name) {
   openName = name;

@@ -96,9 +96,12 @@ function cleanLook(x) {
   const pick = (v, list) => { if (!list.includes(v)) throw new Error('Character er data thik na'); return v; };
   const color = (v) => { if (!/^#[0-9a-f]{6}$/.test(v)) throw new Error('Rong thik na'); return v; };
   const num = (v) => { if (!Number.isFinite(v)) throw new Error('Map thik na'); return Math.max(0.6, Math.min(1.6, v)); };
-  const face = x?.face || '';
-  if (typeof face !== 'string' || face.length > 60000 || (face && !/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(face))) throw new Error('Chobi thik na');
-  return { face, sex: pick(x.sex, ['male', 'female']), hair: pick(x.hair, ['none', 'short', 'side', 'curly', 'long', 'bun']),
+  const photo = (key) => {
+    const v = x?.[key] || '';
+    if (typeof v !== 'string' || v.length > 60000 || (v && !/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(v))) throw new Error('Chobi thik na');
+    return v;
+  };
+  return { face: photo('face'), faceR: photo('faceR'), faceL: photo('faceL'), faceB: photo('faceB'), sex: pick(x.sex, ['male', 'female']), hair: pick(x.hair, ['none', 'short', 'side', 'curly', 'long', 'bun', 'photo']),
     beard: pick(x.beard, ['none', 'stubble', 'mustache', 'goatee', 'full']), top: pick(x.top, ['shirt', 'tshirt', 'panjabi', 'kameez']),
     skin: color(x.skin), eye: x.eye === 'photo' ? 'photo' : color(x.eye), hairColor: color(x.hairColor), topColor: color(x.topColor), pants: color(x.pants),
     ...Object.fromEntries(['faceW', 'jaw', 'nose', 'lips', 'eyeSize', 'height', 'build'].map((k) => [k, num(x[k])])) };
@@ -269,7 +272,7 @@ const server = http.createServer((req, res) => {
   }
   if (req.method === 'POST' && Object.hasOwn(routes, url)) {
     let body = '';
-    req.on('data', (d) => { body += d; if (body.length > (url === '/api/savelook' ? 70000 : 8000)) req.destroy(); });
+    req.on('data', (d) => { body += d; if (body.length > (url === '/api/savelook' ? 250000 : 8000)) req.destroy(); });
     req.on('end', async () => {
       try { reply(res, 200, await routes[url](JSON.parse(body))); }
       catch (e) { console.error(e.message); reply(res, 400, { error: e.message }); }

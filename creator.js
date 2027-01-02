@@ -1,7 +1,9 @@
 // Nijer character: chobi theke mukh, chul, dari, rong, poshak. Game e-o eta-i banay.
 import * as THREE from 'three';
 
-export const HAIR = { none: 'Taak', short: 'Chhoto', side: 'Side part', curly: 'Kokra', long: 'Lomba', bun: 'Khopa' };
+export const HAIR = { none: 'Taak', short: 'Chhoto', side: 'Side part', curly: 'Kokra', long: 'Lomba', bun: 'Khopa', photo: 'Chobir chul' };
+// chobir char dik: front, nak daan dike, nak baam dike, pechon
+export const VIEWS = { face: 'Samne', faceR: 'Pash: nak daan dike', faceL: 'Pash: nak baam dike', faceB: 'Pechon' };
 export const BEARD = { none: 'Nai', stubble: 'Halka', mustache: 'Gof', goatee: 'Goatee', full: 'Full' };
 export const TOP = { shirt: 'Shirt', tshirt: 'T-shirt', panjabi: 'Panjabi', kameez: 'Kameez' };
 const SKIN = ['#f1c9a5', '#e0ac82', '#c98f63', '#a9724a', '#80512f', '#5a3620'];
@@ -9,7 +11,7 @@ const HAIRC = ['#14100d', '#3a2314', '#6b4423', '#a8752f', '#8c1f28', '#b9b9b9']
 const EYE = ['photo', '#3b2314', '#6e4a1f', '#4d6b3a', '#3d6ea8', '#6b7480'];
 const CLOTH = ['#f2f2ee', '#222428', '#1f3a63', '#7c2433', '#2f6b48', '#d89a2b', '#b8336a', '#6f8fa8'];
 
-export const DEFAULT = { sex: 'male', face: '', skin: '#c98f63', eye: '#3b2314', hair: 'short', hairColor: '#14100d', beard: 'none',
+export const DEFAULT = { sex: 'male', face: '', faceR: '', faceL: '', faceB: '', skin: '#c98f63', eye: '#3b2314', hair: 'short', hairColor: '#14100d', beard: 'none',
   faceW: 1, jaw: 1, nose: 1, lips: 1, eyeSize: 1, height: 1, build: 1, top: 'shirt', topColor: '#1f3a63', pants: '#222428' };
 
 const lambert = (color, extra) => new THREE.MeshStandardMaterial({ color, roughness: 0.82, metalness: 0, ...extra });
@@ -17,6 +19,7 @@ const add = (parent, geo, material, x = 0, y = 0, z = 0) => {
   const m = new THREE.Mesh(geo, material);
   m.position.set(x, y, z);
   m.userData.no = true;
+  m.userData.mine = true; // eta amra banaisi, muche fela jabe
   parent.add(m);
   return m;
 };
@@ -98,11 +101,59 @@ const loadImage = (src) => new Promise((ok) => {
   img.src = src;
 });
 
-function buildHead(c, photo) {
+// char chobi theke puro mathar ek ta texture (golok er chari dik)
+function bake(c, shots) {
+  const W = 768, H = 384, cv = document.createElement('canvas');
+  cv.width = W; cv.height = H;
+  const g = cv.getContext('2d'), out = g.createImageData(W, H);
+  const pixels = (img, front) => {
+    if (!img) return null;
+    const t = document.createElement('canvas');
+    t.width = 192; t.height = 240;
+    const x = t.getContext('2d');
+    x.drawImage(img, 0, 0, 192, 240);
+    if (front && c.eye !== 'photo') for (const e of [61, 131]) { x.globalAlpha = 0.45; x.fillStyle = c.eye; x.beginPath(); x.arc(e, 110, 5.5, 0, 7); x.fill(); }
+    return x.getImageData(0, 0, 192, 240).data;
+  };
+  const front = pixels(shots.face, true), right = pixels(shots.faceR), left = pixels(shots.faceL), back = pixels(shots.faceB);
+  const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+  const skin = rgb(c.skin), hair = rgb(c.hairColor), sum = [0, 0, 0];
+  let total = 0;
+  const take = (data, u, ny, w) => {
+    if (!data || w < 0.002) return;
+    const px = Math.min(191, Math.max(0, Math.round(u * 191))), py = Math.min(239, Math.max(0, Math.round((0.5 - ny * 0.5) * 239)));
+    const i = (py * 192 + px) * 4;
+    for (let k = 0; k < 3; k++) sum[k] += data[i + k] * w;
+    total += w;
+  };
+  for (let j = 0; j < H; j++) {
+    const theta = (j / (H - 1)) * Math.PI, ny = Math.cos(theta), ring = Math.sin(theta);
+    for (let i = 0; i < W; i++) {
+      const phi = (i / W) * Math.PI * 2 - Math.PI / 2, nx = -Math.cos(phi) * ring, nz = Math.sin(phi) * ring;
+      sum[0] = sum[1] = sum[2] = total = 0;
+      take(front, 0.5 + nx * 0.5, ny, Math.max(0, nz) ** 5);
+      take(back, 0.5 - nx * 0.5, ny, Math.max(0, -nz) ** 5);
+      take(right, 0.5 + nz * 0.5, ny, Math.max(0, -nx) ** 5);
+      take(left, 0.5 - nz * 0.5, ny, Math.max(0, nx) ** 5);
+      const base = ny > (nz > 0.35 ? 0.66 - 0.5 * nx * nx : nz > -0.2 ? 0.16 : -0.42) ? hair : skin; // chul er dag er upore chul // chobi nai emon jayga
+      const mix = Math.min(1, total * 4), o = (j * W + i) * 4;
+      for (let k = 0; k < 3; k++) out.data[o + k] = base[k] * (1 - mix) + (total ? (sum[k] / total) * mix : 0);
+      out.data[o + 3] = 255;
+    }
+  }
+  g.putImageData(out, 0, 0);
+  const map = new THREE.CanvasTexture(cv);
+  map.colorSpace = THREE.SRGBColorSpace;
+  return map;
+}
+
+function buildHead(c, shots) {
   const head = new THREE.Group();
   const skin = lambert(c.skin), hair = lambert(c.hairColor, { roughness: 0.65 });
-  add(head, shell(c, () => 1, () => true), skin);
-  // mukh
+  const real = Object.values(shots).some(Boolean), wrap = real ? lambert('#ffffff', { map: bake(c, shots) }) : null;
+  add(head, shell(c, () => 1, () => true), wrap || skin);
+  // mukh (chobi na thakle aka)
+  if (!real) {
   const cap = new THREE.SphereGeometry(1, 56, 56, Math.PI / 2 - 1.3, 2.6, 0.35, 2.55);
   const pos = cap.attributes.position, uv = cap.attributes.uv, v = new THREE.Vector3();
   for (let i = 0; i < pos.count; i++) {
@@ -112,15 +163,16 @@ function buildHead(c, photo) {
     pos.setXYZ(i, v.x, v.y, v.z);
   }
   cap.computeVertexNormals();
-  const map = new THREE.CanvasTexture(faceCanvas(c, photo));
+  const map = new THREE.CanvasTexture(faceCanvas(c, null));
   map.colorSpace = THREE.SRGBColorSpace;
   add(head, cap, lambert('#ffffff', { map, transparent: true, depthWrite: false }));
+  }
   for (const s of [-1, 1]) add(head, new THREE.SphereGeometry(0.04, 10, 10), skin, s * R * 0.86 * c.faceW, 0, -0.01).scale.set(0.45, 1, 0.75);
   // chul
   if (c.hair !== 'none') {
     const line = (x, y, z) => y > (z > 0.35 ? 0.66 - 0.5 * x * x : z > -0.2 ? 0.16 : -0.42);
-    const thick = { short: () => 1.06, side: (x, y) => 1.07 + Math.max(0, y) * (x > -0.35 ? 0.09 : 0.02), curly: (x, y) => 1.12 + Math.max(0, y) * 0.06, long: () => 1.1, bun: () => 1.06 }[c.hair];
-    add(head, shell(c, thick, line, c.hair === 'curly' ? 0.09 : 0), hair);
+    const thick = { short: () => 1.06, side: (x, y) => 1.07 + Math.max(0, y) * (x > -0.35 ? 0.09 : 0.02), curly: (x, y) => 1.12 + Math.max(0, y) * 0.06, long: () => 1.1, bun: () => 1.06, photo: (x, y) => 1.05 + Math.max(0, y) * 0.04 }[c.hair];
+    add(head, shell(c, thick, line, c.hair === 'curly' ? 0.09 : 0), c.hair === 'photo' && wrap ? wrap : hair);
     if (c.hair === 'long') {
       const back = add(head, new THREE.CylinderGeometry(0.17 * c.faceW, 0.21, 0.46, 24, 1, true, Math.PI / 2, Math.PI), lambert(c.hairColor, { side: THREE.DoubleSide }), 0, -0.19, -0.015);
       back.scale.z = 0.95;
@@ -147,8 +199,61 @@ function buildHead(c, photo) {
   return { head, mouth };
 }
 
-export async function buildCustom(p, cfg) {
-  const c = { ...DEFAULT, ...cfg }, photo = await loadImage(c.face);
+// asol 3D manusher body (opurbo.glb): tar matha sorie nijer matha boshai
+async function buildReal(p, c, shots, realBody) {
+  if (!(await realBody(p))) return null;
+  const rig = p.userData.rig, body = rig.body;
+  let outfit = null, headBone = null, neckBone = null;
+  body.traverse((o) => {
+    if (o.isBone && /^Head_/.test(o.name)) headBone ||= o;
+    if (o.isBone && /^Neck_/.test(o.name)) neckBone ||= o;
+    if (!o.isMesh) return;
+    const name = o.material.name;
+    if (/AvatarHead|Eye|Cornea|Teeth|haircut/i.test(name)) o.visible = false;
+    else if (name === 'outfit') outfit = o;
+    else if (name === 'AvatarBody') {
+      o.material = lambert(c.skin, { normalMap: o.material.normalMap });
+      o.userData.mine = true;
+    }
+  });
+  if (outfit) { // kapor er bhaj thikbhabe rekhe rong bodlano
+    const geo = outfit.geometry.clone(), pos = geo.attributes.position, colors = new Float32Array(pos.count * 3);
+    const waist = c.top === 'kameez' ? 0.55 : c.top === 'panjabi' ? 0.68 : 0.98;
+    const [top, pants, skin, shoe] = [c.topColor, c.pants, c.skin, '#1c1c20'].map((h) => new THREE.Color(h));
+    for (let i = 0; i < pos.count; i++) {
+      const x = Math.abs(pos.getX(i)), y = pos.getY(i);
+      const color = y < 0.11 ? shoe : c.top === 'tshirt' && x > 0.37 ? skin : y > waist ? top : pants;
+      color.toArray(colors, i * 3);
+    }
+    geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+    outfit.geometry = geo;
+    outfit.material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, normalMap: outfit.material.normalMap });
+    outfit.userData.mine = true;
+  }
+  const S = 2.1 / 1.82; // model er mitar -> game er map
+  const neck = add(body, new THREE.CylinderGeometry(0.05 * S, 0.062 * S, 0.17 * S, 20), lambert(c.skin), 0, 1.5 * S, 0.005);
+  const { head, mouth } = buildHead(c, shots);
+  head.scale.setScalar(0.82);
+  head.position.set(0, 1.66 * S, 0.025);
+  body.add(head);
+  body.scale.set(1 + (c.build - 1) * 0.6, c.height, 1 + (c.build - 1) * 0.6);
+  p.updateWorldMatrix(true, true);
+  headBone?.attach(head); // emote e matha nore
+  neckBone?.attach(neck);
+  addTalk(rig, mouth);
+  return p;
+}
+function addTalk(rig, mouth) {
+  rig.talk = (on, t) => {
+    mouth.visible = on;
+    if (on) mouth.scale.y = 0.006 + Math.abs(Math.sin(t * 13)) * 0.017;
+  };
+}
+
+export async function buildCustom(p, cfg, realBody) {
+  const c = { ...DEFAULT, ...cfg }, shots = {};
+  for (const key of Object.keys(VIEWS)) shots[key] = await loadImage(c[key]);
+  if (c.sex === 'male' && realBody && (await buildReal(p, c, shots, realBody))) return p;
   const female = c.sex === 'female', w = c.build;
   const skin = lambert(c.skin), top = lambert(c.topColor), pants = lambert(c.pants), shoe = lambert('#2b2b30');
   const body = new THREE.Group(), tall = new THREE.Group();
@@ -201,15 +306,11 @@ export async function buildCustom(p, cfg) {
     add(tall, new THREE.TorusGeometry(0.076, 0.016, 8, 24), top, 0, 1.69, 0).rotation.x = Math.PI / 2;
   }
   add(tall, lathe([[1.8, 0.062], [1.66, 0.075]]), skin);
-  const { head, mouth } = buildHead(c, photo);
+  const { head, mouth } = buildHead(c, shots);
   head.position.y = 1.955;
   body.add(head); // lomba hole-o matha er akar thik thake
   head.position.y += (c.height - 1) * 1.75;
-  rig.mouth = mouth;
-  rig.talk = (on, t) => {
-    mouth.visible = on;
-    if (on) mouth.scale.y = 0.006 + Math.abs(Math.sin(t * 13)) * 0.017;
-  };
+  addTalk(rig, mouth);
   p.userData.rig = rig;
   return p;
 }
@@ -249,7 +350,7 @@ function skinFrom(canvas) { // gal o kopal er gor rong
 }
 
 // locomote = game er hata/dour function; save(cfg) server e pathay
-export function openCreator({ saved, locomote, save, close }) {
+export function openCreator({ saved, locomote, save, close, realBody }) {
   const c = { ...DEFAULT, ...saved };
   const style = el('style', { textContent: CSS });
   const canvas = el('canvas'), side = el('div', { className: 'side' }), bar = el('div', { className: 'moves' });
@@ -268,12 +369,12 @@ export function openCreator({ saved, locomote, save, close }) {
 
   async function rebuild() {
     const mine = ++version, next = new THREE.Group();
-    await buildCustom(next, c);
+    await buildCustom(next, c, realBody);
     if (mine !== version || !alive) return dispose(next);
     if (model) { scene.remove(model); dispose(model); }
     scene.add(model = next);
   }
-  const dispose = (o) => o.traverse((m) => { m.geometry?.dispose(); m.material?.map?.dispose(); m.material?.dispose(); });
+  const dispose = (o) => o.traverse((m) => { if (!m.userData.mine) return; m.geometry.dispose(); m.material.map?.dispose(); m.material.dispose(); });
   function frame(now) {
     if (!alive) return;
     const dt = Math.min((now - last) / 1000, 0.05);
@@ -305,59 +406,83 @@ export function openCreator({ saved, locomote, save, close }) {
   // ---- chobi boshano ----
   const crop = el('canvas', { width: 192, height: 240, className: 'crop' });
   const zoom = el('input', { type: 'range', min: 1, max: 4, step: 0.01, value: 1 });
-  let photo = null, px = 0, py = 0, drag = null, timer = 0;
+  const shots = {}; // dik -> { img, px, py, zoom }
+  let view4 = 'face', drag = null, timer = 0;
   const face = el('canvas', { width: 192, height: 240 });
+  const paintFace = (key) => { // oi dik er chobi 'face' canvas e
+    const g = face.getContext('2d'), { img, px, py, zoom: z } = shots[key];
+    g.fillStyle = c.skin;
+    g.fillRect(0, 0, 192, 240);
+    const k = Math.max(192 / img.width, 240 / img.height) * z;
+    g.drawImage(img, 96 - (img.width * k) / 2 + px, 120 - (img.height * k) / 2 + py, img.width * k, img.height * k);
+  };
   function paint(apply) {
-    const g = crop.getContext('2d');
+    const g = crop.getContext('2d'), shot = shots[view4];
     g.clearRect(0, 0, 192, 240);
-    const g2 = face.getContext('2d');
-    g2.fillStyle = c.skin;
-    g2.fillRect(0, 0, 192, 240);
-    if (photo) {
-      const s = Math.max(192 / photo.width, 240 / photo.height) * zoom.value;
-      g2.drawImage(photo, 96 - (photo.width * s) / 2 + px, 120 - (photo.height * s) / 2 + py, photo.width * s, photo.height * s);
-      g.drawImage(face, 0, 0);
-    }
+    if (shot) { paintFace(view4); g.drawImage(face, 0, 0); }
     g.strokeStyle = '#ffd166'; g.lineWidth = 2;
-    g.beginPath(); g.ellipse(96, 122, 82, 112, 0, 0, 7); g.stroke();
+    g.beginPath(); g.ellipse(96, 122, 88, 116, 0, 0, 7); g.stroke();
     g.setLineDash([5, 5]);
-    for (const [y, half] of [[110, 58], [148, 16], [178, 28]]) { g.beginPath(); g.moveTo(96 - half, y); g.lineTo(96 + half, y); g.stroke(); }
+    const side = view4 === 'faceR' ? 1 : view4 === 'faceL' ? -1 : 0;
+    const lines = view4 === 'face' ? [[110, 58], [148, 16], [178, 28]] : [[110, 60]];
+    for (const [y, half] of lines) { g.beginPath(); g.moveTo(96 - half, y); g.lineTo(96 + half, y); g.stroke(); }
     g.setLineDash([]);
-    if (!apply || !photo) return;
+    if (side) { g.beginPath(); g.moveTo(96 + side * 78, 136); g.lineTo(96 + side * 95, 148); g.lineTo(96 + side * 78, 158); g.stroke(); } // nak
+    if (!apply || !shot) return;
     clearTimeout(timer);
-    timer = setTimeout(() => { c.face = face.toDataURL('image/jpeg', 0.82); rebuild(); }, 150);
+    timer = setTimeout(() => { c[view4] = face.toDataURL('image/jpeg', 0.82); rebuild(); }, 150);
   }
   crop.onpointerdown = (e) => { drag = [e.clientX, e.clientY]; crop.setPointerCapture(e.pointerId); };
   crop.onpointermove = (e) => {
-    if (!drag || !photo) return;
-    px += e.clientX - drag[0]; py += e.clientY - drag[1];
+    const shot = shots[view4];
+    if (!drag || !shot) return;
+    shot.px += e.clientX - drag[0]; shot.py += e.clientY - drag[1];
     drag = [e.clientX, e.clientY];
     paint(true);
   };
   crop.onpointerup = crop.onpointercancel = () => (drag = null);
-  zoom.oninput = () => paint(true);
+  zoom.oninput = () => { if (shots[view4]) { shots[view4].zoom = Number(zoom.value); paint(true); } };
+  const show = (key) => { // ei dik er crop box
+    view4 = key;
+    cropBox.hidden = !shots[key];
+    if (shots[key]) zoom.value = shots[key].zoom;
+    paint(false);
+  };
   const file = el('input', { type: 'file', accept: 'image/*', hidden: true });
   file.onchange = () => {
     const f = file.files[0];
+    file.value = '';
     if (!f) return;
-    const url = URL.createObjectURL(f), img = new Image();
+    const url = URL.createObjectURL(f), img = new Image(), key = view4;
     img.onload = () => {
       URL.revokeObjectURL(url);
-      photo = img; px = py = 0; zoom.value = 1.4; c.eye = 'photo'; cropBox.hidden = false;
-      paint(false);
-      c.skin = skinFrom(face);
-      c.face = face.toDataURL('image/jpeg', 0.82);
-      draw(); rebuild();
+      shots[key] = { img, px: 0, py: 0, zoom: 1.4 };
+      paintFace(key);
+      if (key === 'face') { c.eye = 'photo'; c.skin = skinFrom(face); }
+      else c.hair = 'photo'; // pash/pechon er chobi dile chul o chobi theke
+      if (key === 'faceB') { // chul er rong pechon er chobi theke
+        const d = face.getContext('2d').getImageData(80, 60, 32, 32).data, sum = [0, 0, 0];
+        for (let i = 0; i < d.length; i += 4) for (let k = 0; k < 3; k++) sum[k] += d[i + k];
+        c.hairColor = '#' + sum.map((v) => Math.round(v / (d.length / 4)).toString(16).padStart(2, '0')).join('');
+      }
+      paintFace(key);
+      c[key] = face.toDataURL('image/jpeg', 0.82);
+      show(key); draw(); rebuild();
     };
     img.onerror = () => alert('Ei chobi khola gelo na, onno chobi dao');
     img.src = url;
   };
   const cropBox = el('div', { hidden: true }, crop, zoom,
-    el('small', { textContent: 'Chobi tene chokh, nak, mukh dag gulor upor boshao. Slider diye zoom.' }),
-    el('button', { textContent: 'Gayer rong chobi theke nao', onclick: () => { paint(false); c.skin = skinFrom(face); draw(); rebuild(); } }));
+    el('small', { textContent: 'Chobi tene matha ta dag er bhetore boshao. Samner chobi te chokh, nak, mukh dag er upor. Slider diye zoom.' }));
+  const drop = (key) => {
+    delete shots[key];
+    c[key] = '';
+    if (!Object.keys(VIEWS).some((k) => c[k])) { if (c.hair === 'photo') c.hair = 'short'; c.eye = '#3b2314'; }
+    show(key); draw(); rebuild();
+  };
 
   // ---- option gulo ----
-  const set = (key, value) => { c[key] = value; draw(); if (key === 'skin' && photo) paint(false); rebuild(); };
+  const set = (key, value) => { c[key] = value; draw(); paint(false); rebuild(); };
   const title = (text) => el('h4', { textContent: text });
   const choose = (key, map) => el('div', { className: 'opts' }, ...Object.entries(map).map(([id, name]) =>
     el('button', { textContent: name, className: c[key] === id ? 'on' : '', onclick: () => set(key, id) })));
@@ -382,18 +507,20 @@ export function openCreator({ saved, locomote, save, close }) {
     const y = side.scrollTop;
     side.replaceChildren(
       el('div', { className: 'opts' }, busy, el('button', { textContent: 'Bondho', onclick: () => finish() })),
-      title('Nijer chobi'),
-      el('div', { className: 'opts' }, el('button', { textContent: 'Chobi dao', onclick: () => file.click() }),
-        ...(c.face ? [el('button', { textContent: 'Chobi soriye dao', onclick: () => { photo = null; cropBox.hidden = true; c.eye = '#3b2314'; set('face', ''); } })] : [])),
-      el('small', { textContent: 'Chobi dile mukh ta server e save hobe ar onno player ra dekhbe. Shudhu nijer chobi dao.' }),
+      title('Nijer 4 ta chobi'),
+      el('div', { className: 'opts' }, ...Object.entries(VIEWS).map(([key, name]) =>
+        el('button', { textContent: (c[key] ? '✔ ' : '+ ') + name, className: view4 === key ? 'on' : '', onclick: () => { show(key); draw(); if (!c[key]) file.click(); } }))),
+      ...(c[view4] ? [el('div', { className: 'opts' }, el('button', { textContent: 'Onno chobi', onclick: () => file.click() }),
+        el('button', { textContent: 'Soriye dao', onclick: () => drop(view4) }))] : []),
+      el('small', { textContent: 'Shoja, bhalo alo te, matha puro dekha jay emon chobi. Chobi server e save hobe, onno player ra dekhbe. Shudhu nijer chobi dao.' }),
       file, cropBox,
       title('Chele / Meye'), choose('sex', { male: 'Chele', female: 'Meye' }),
       title('Hair style'), choose('hair', HAIR), colors('hairColor', HAIRC),
       title('Beard'), choose('beard', BEARD),
       title('Skin tone'), colors('skin', SKIN),
-      title('Eye color'), colors('eye', c.face ? EYE : EYE.slice(1)),
+      title('Eye color'), colors('eye', Object.keys(VIEWS).some((k) => c[k]) ? EYE : EYE.slice(1)),
       title('Mukher gorhon'), slider('faceW', 'Mukh chora', 0.85, 1.15), slider('jaw', 'Chowal', 0.8, 1.2), slider('nose', 'Nak', 0.6, 1.5),
-      ...(c.face ? [] : [slider('eyeSize', 'Chokh', 0.75, 1.3), slider('lips', 'Thot', 0.6, 1.6)]),
+      ...(Object.keys(VIEWS).some((k) => c[k]) ? [] : [slider('eyeSize', 'Chokh', 0.75, 1.3), slider('lips', 'Thot', 0.6, 1.6)]),
       title('Body'), slider('height', 'Uchchota', 0.92, 1.08), slider('build', 'Gorhon (chikon → mota)', 0.85, 1.3),
       title('Poshak'), choose('top', TOP), colors('topColor', CLOTH),
       title('Pant / Salwar'), colors('pants', CLOTH));
@@ -409,7 +536,10 @@ export function openCreator({ saved, locomote, save, close }) {
     style.remove();
     close?.();
   }
-  if (c.face) loadImage(c.face).then((img) => { photo = img; cropBox.hidden = !img; paint(false); });
+  for (const key of Object.keys(VIEWS)) loadImage(c[key]).then((img) => {
+    if (img) shots[key] = { img, px: 0, py: 0, zoom: 1 };
+    if (key === view4) show(key);
+  });
   draw();
   rebuild();
   requestAnimationFrame(frame);
