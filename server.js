@@ -79,16 +79,30 @@ async function profile(u) {
     const f = await find('id', id);
     if (f) friends.push({ id, name: f.data.name, level: f.data.level, online: isOnline(id) });
   }
-  const { name, level, coins, char, outfit, owned, daily } = fill(u.data);
+  const { name, level, coins, outfit, owned, daily } = fill(u.data);
+  const char = charOf(u), hasLook = Boolean(u.data.look);
   const partner = u.data.duo ? await find('id', u.data.duo) : null;
   const duo = partner && { id: partner.id, name: partner.data.name, online: isOnline(partner.id) };
   const inv = invites.get(u.id);
   const sender = inv && inv.until > Date.now() ? await find('id', inv.from) : null;
   const invite = sender && { from: sender.id, name: sender.data.name };
   const wait = Math.max(0, Math.ceil(((u.data.cooldown || 0) - Date.now()) / 1000));
-  return { requests, id: u.id, name, level, coins, char, outfit, owned, dailyReady: daily !== today(), friends, duo, invite, wait };
+  return { requests, hasLook, id: u.id, name, level, coins, char, outfit, owned, dailyReady: daily !== today(), friends, duo, invite, wait };
 }
 const SHOP = { classic: 0, red: 200, green: 200, white: 300, black: 400, jacket: 0, dress: 0 }; // outfit: dam
+const charOf = (u) => (u.data.char === 'custom' && u.data.look ? `custom-${u.id}-${u.data.look.v}` : u.data.char);
+// nijer banano chorittro: shudhu jana field gulo-i rakhi
+function cleanLook(x) {
+  const pick = (v, list) => { if (!list.includes(v)) throw new Error('Character er data thik na'); return v; };
+  const color = (v) => { if (!/^#[0-9a-f]{6}$/.test(v)) throw new Error('Rong thik na'); return v; };
+  const num = (v) => { if (!Number.isFinite(v)) throw new Error('Map thik na'); return Math.max(0.6, Math.min(1.6, v)); };
+  const face = x?.face || '';
+  if (typeof face !== 'string' || face.length > 60000 || (face && !/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(face))) throw new Error('Chobi thik na');
+  return { face, sex: pick(x.sex, ['male', 'female']), hair: pick(x.hair, ['none', 'short', 'side', 'curly', 'long', 'bun']),
+    beard: pick(x.beard, ['none', 'stubble', 'mustache', 'goatee', 'full']), top: pick(x.top, ['shirt', 'tshirt', 'panjabi', 'kameez']),
+    skin: color(x.skin), eye: x.eye === 'photo' ? 'photo' : color(x.eye), hairColor: color(x.hairColor), topColor: color(x.topColor), pants: color(x.pants),
+    ...Object.fromEntries(['faceW', 'jaw', 'nose', 'lips', 'eyeSize', 'height', 'build'].map((k) => [k, num(x[k])])) };
+}
 const today = () => new Date().toISOString().slice(0, 10);
 function fill(d) {
   d.requests ||= []; d.char ||= 'male'; d.outfit ||= 'classic'; d.owned ||= ['classic'];
@@ -130,9 +144,21 @@ const routes = {
   },
   async '/api/char'(b) {
     const u = await auth(b);
-    if (!['male', 'female', 'opurbo', 'scarlet'].includes(b.char)) throw new Error('Character nai');
+    if (!['male', 'female', 'opurbo', 'scarlet'].includes(b.char) && !(b.char === 'custom' && u.data.look)) throw new Error('Character nai');
     u.data.char = b.char;
     return save(u);
+  },
+  async '/api/savelook'(b) {
+    const u = await auth(b);
+    u.data.look = { ...cleanLook(b.look), v: Date.now() };
+    u.data.char = 'custom';
+    return save(u);
+  },
+  async '/api/getlook'(b) {
+    await auth(b);
+    const u = await find('id', String(b.id));
+    if (!u?.data.look) throw new Error('Character nai');
+    return { look: u.data.look };
   },
   async '/api/buy'(b) {
     const u = await auth(b);
@@ -224,6 +250,7 @@ const routes = {
 const files = {
   '/': ['index.html', 'text/html; charset=utf-8'],
   '/sitlaugh.json': ['sitlaugh.json', 'application/json'],
+  '/creator.js': ['creator.js', 'text/javascript; charset=utf-8'],
   '/dismiss.json': ['dismiss.json', 'application/json'],
   '/flower-card.png': ['flower-card.png', 'image/png'],
 };
@@ -242,7 +269,7 @@ const server = http.createServer((req, res) => {
   }
   if (req.method === 'POST' && Object.hasOwn(routes, url)) {
     let body = '';
-    req.on('data', (d) => { body += d; if (body.length > 8000) req.destroy(); });
+    req.on('data', (d) => { body += d; if (body.length > (url === '/api/savelook' ? 70000 : 8000)) req.destroy(); });
     req.on('end', async () => {
       try { reply(res, 200, await routes[url](JSON.parse(body))); }
       catch (e) { console.error(e.message); reply(res, 400, { error: e.message }); }
@@ -364,7 +391,7 @@ wss.on('connection', async (ws, req) => {
   const id = u.id;
   if (ws.readyState !== WebSocket.OPEN) return;
   if (players.has(id) || players.size >= MAX_PLAYERS) return ws.close(1013, 'busy');
-  const { char, outfit } = fill(u.data);
+  const { outfit } = fill(u.data), char = charOf(u);
   players.set(id, { x: 0, z: 0, char, outfit, name: u.data.name, duo: u.data.duo || null });
   sockets.set(id, ws);
   const ice = [{ urls: 'stun:stun.l.google.com:19302' }];
@@ -431,7 +458,8 @@ wss.on('connection', async (ws, req) => {
         const fresh = await find('id', id);
         const p = players.get(id);
         if (!fresh || !p) return;
-        ({ char: p.char, outfit: p.outfit } = fill(fresh.data));
+        p.outfit = fill(fresh.data).outfit;
+        p.char = charOf(fresh);
         broadcast({ t: 'move', id, ...p }, ws);
       });
     }

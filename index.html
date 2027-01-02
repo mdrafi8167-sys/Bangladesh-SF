@@ -137,6 +137,7 @@ button{font:inherit;font-weight:700;border:0;border-radius:12px;min-height:44px;
 import * as THREE from 'three';
 import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/utils/SkeletonUtils.js';
+import { buildCustom, openCreator } from '/creator.js';
 
 const $ = (id) => document.getElementById(id);
 const COLORS = { classic: '#27365c', red: '#a8322d', green: '#1f7a4d', white: '#eeeeee', black: '#22222a', jacket: '#3a3f4a', dress: '#7a2f4f' };
@@ -375,8 +376,14 @@ async function addCharacter(holder, file, wear) {
     return holder;
   } catch (e) { console.error(file, e); return null; }
 }
+const looks = {}; // 'custom-<id>-<v>' -> banano chorittrer data
 function character(type, outfit) {
   const p = new THREE.Group();
+  if (type.startsWith('custom-')) { // nijer banano
+    looks[type] ||= api('/api/getlook', { token, id: type.split('-')[1] }).then((j) => j.look);
+    p.userData.ready = looks[type].then((cfg) => buildCustom(p, cfg)).catch((e) => { delete looks[type]; console.error('look', e); return null; });
+    return p;
+  }
   if (type === 'opurbo' || type === 'scarlet') { // haar wala 3D chorittro
     p.userData.ready = addCharacter(p, type + '.glb', outfit);
     return p;
@@ -611,6 +618,10 @@ function locomote(p, speed, dt) {
     bend(elbow, -(0.12 + move * 0.2 + run * 1.2));
   });
   rig.body.rotation.x = run * 0.2; // dorale samne jhuke
+  if (rig.talk) {
+    p.userData.talk = Math.max(0, (p.userData.talk || 0) - dt);
+    rig.talk(p.userData.talk > 0, t);
+  }
   const pose = p.userData.pose;
   rig.dress?.(pose || null);
   if (pose) { // bosha, dolna, gari
@@ -816,7 +827,7 @@ const panels = {
     if (f) return [line('Naam: ' + f.name), line('ID: ' + f.id), line('Level: ' + f.level), line(f.online ? 'Online' : 'Offline'),
       row('Duo', 'Invite', me.duo || me.id === f.id ? null : () => { openName = 'Duo'; duoAct({ action: 'invite', id: f.id }); })];
     return [line('Naam: ' + me.name), line('ID: ' + me.id), line('Level: ' + me.level), line('Coin: ' + me.coins),
-      line('Character: ' + me.char), line('Outfit: ' + me.outfit), line('Friends: ' + me.friends.length),
+      line('Character: ' + (me.char.startsWith('custom-') ? 'Nijer banano' : me.char)), line('Outfit: ' + me.outfit), line('Friends: ' + me.friends.length),
       line('Duo: ' + (me.duo ? me.duo.name : 'Nai'))];
   },
   Duo: () => {
@@ -841,6 +852,8 @@ const panels = {
   Collection: () => me.owned.map((i) => row(i + ' outfit', me.outfit === i ? 'Pora ache' : 'Tomar')),
   Characters: () => [...[['male', 'Male'], ['female', 'Female'], ['opurbo', 'Opurbo'], ['scarlet', 'Scarlet']].map(([id, n]) =>
     row(n, me.char === id ? 'Selected' : 'Select', me.char === id ? null : () => act('/api/char', { char: id }))),
+    row('Nijer Character', me.char.startsWith('custom-') ? 'Bodlao' : 'Banao', customize),
+    ...(me.hasLook && !me.char.startsWith('custom-') ? [row('Age banano ta', 'Select', () => act('/api/char', { char: 'custom' }))] : []),
     line('Opurbo model: Md tahin khan (Sketchfab), CC BY 4.0'),
     line('Scarlet model: agra_aoe (Sketchfab), CC BY 4.0, rig added'),
     line('Maple tree: atrodler, Lavender: PropShop, Flowers: tojamerlin (Sketchfab), CC BY 4.0')],
@@ -848,6 +861,14 @@ const panels = {
     me.owned.includes(i) ? row(i + ' outfit', 'Kena') : row(i + ' outfit', '৳ ' + PRICE[i], () => act('/api/buy', { item: i }))),
   Clothes: () => ['dress', 'jacket', ...me.owned.filter((i) => i !== 'dress' && i !== 'jacket')].map(clothRow),
 };
+async function customize() {
+  let saved = null;
+  try { if (me.hasLook) saved = (await api('/api/getlook', { token, id: me.id })).look; }
+  catch (e) { return alert(e.message); }
+  openName = null;
+  $('panel').hidden = true;
+  openCreator({ saved, locomote, save: async (look) => show((await api('/api/savelook', { token, look })).profile) });
+}
 function openPanel(name) {
   openName = name;
   $('panel').replaceChildren(row(name, 'X', () => { openName = null; $('panel').hidden = true; }), ...panels[name]());
@@ -1958,6 +1979,7 @@ const FACES = { smile: '😊', laugh: '😄', wink: '😉', wave: '👋 Hello!',
 const CHAT = ['Hi!', 'Cholo TSC te', 'Ektu darao', 'Dhonnobad', 'Bye'];
 let running = false;
 function bubble(p, text) {
+  if (!Object.values(FACES).includes(text)) p.userData.talk = 2.5; // kotha bolche
   if (p.userData.bubble) p.remove(p.userData.bubble);
   const b = textSprite(text, 4.5, 68, '#fff');
   b.position.y = 3.1;
