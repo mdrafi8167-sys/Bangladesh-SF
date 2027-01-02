@@ -1477,27 +1477,185 @@ for (let x = BR.x - 27; x <= BR.x + 22; x += 12) { // bridge er dui pashe
 }
 const nearLamp = new THREE.PointLight('#ffcf8a', 0, 16, 1.4);
 world.add(nearLamp);
+// ================= Asol akash: surjo, chand, tara, megh =================
+// phone er somoy theke Dhaka (23.8 N) r akashe surjo-chand kothay ache hisab hoy. Uttor = -z, purbo = +x
+const LAT = 23.8 * Math.PI / 180, SYNODIC = 29.530588;
+function skyPosition(dec, ha) { // dec: declination, ha: ghonta kon (radian)
+  const up = Math.sin(LAT) * Math.sin(dec) + Math.cos(LAT) * Math.cos(dec) * Math.cos(ha);
+  const east = -Math.cos(dec) * Math.sin(ha);
+  const north = Math.cos(LAT) * Math.sin(dec) - Math.sin(LAT) * Math.cos(dec) * Math.cos(ha);
+  return new THREE.Vector3(east, up, -north).normalize();
+}
+function astro(date) {
+  const day = (date - new Date(date.getFullYear(), 0, 0)) / 86400000;
+  const hour = date.getUTCHours() + date.getUTCMinutes() / 60 + 90.4 / 15; // Dhaka r surjo-somoy
+  const tilt = 23.44 * Math.PI / 180, season = (2 * Math.PI * (day - 81)) / 365;
+  const ha = ((hour - 12) * Math.PI) / 12;
+  const phase = ((((date - Date.UTC(2000, 0, 6, 18, 14)) / 86400000) % SYNODIC) + SYNODIC) % SYNODIC / SYNODIC; // 0 omabosya, 0.5 purnima
+  return {
+    sun: skyPosition(tilt * Math.sin(season), ha),
+    moon: skyPosition(tilt * Math.sin(season + phase * 2 * Math.PI), ha - phase * 2 * Math.PI),
+    phase,
+  };
+}
+const skyUniforms = {
+  sunDir: { value: new THREE.Vector3(0, 1, 0) }, moonDir: { value: new THREE.Vector3(0, -1, 0) }, phase: { value: 0.5 },
+  top: { value: new THREE.Vector3() }, horizon: { value: new THREE.Vector3() },
+  day: { value: 1 }, dusk: { value: 0 }, time: { value: 0 },
+};
+const dome = new THREE.Mesh(new THREE.SphereGeometry(100, 32, 24), new THREE.ShaderMaterial({
+  uniforms: skyUniforms, side: THREE.BackSide, depthWrite: false,
+  vertexShader: `varying vec3 dir;
+    void main() { dir = position; gl_Position = (projectionMatrix * vec4(mat3(viewMatrix) * position, 1.0)).xyww; }`,
+  fragmentShader: `precision highp float;
+    uniform vec3 sunDir, moonDir, top, horizon; uniform float phase, day, dusk, time; varying vec3 dir;
+    float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+    float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+      return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y); }
+    float fbm(vec2 p) { return noise(p) * 0.5 + noise(p * 2.1) * 0.25 + noise(p * 4.3) * 0.15 + noise(p * 8.7) * 0.1; }
+    void main() {
+      vec3 d = normalize(dir);
+      float h = max(d.y, 0.0);
+      vec3 col = mix(horizon, top, pow(h, 0.55));
+      // surjo dobar somoy kamla abha
+      float s = dot(d, sunDir);
+      col += vec3(1.0, 0.45, 0.15) * dusk * pow(max(s, 0.0), 4.0) * (1.0 - h) * 0.9;
+      // tara
+      if (day < 0.9 && d.y > 0.0) {
+        vec2 g = vec2(atan(d.z, d.x) * 90.0, d.y * 140.0), c = floor(g);
+        float star = step(0.975, hash(c)) * smoothstep(0.32, 0.05, length(fract(g) - 0.5));
+        col += vec3(star) * pow(1.0 - day, 3.0) * (0.65 + 0.35 * sin(time * 2.0 + hash(c + 7.0) * 30.0)) * smoothstep(0.0, 0.15, d.y);
+      }
+      // surjo
+      col += vec3(1.0, 0.85, 0.55) * pow(max(s, 0.0), 220.0) * 0.6 * step(-0.06, sunDir.y);
+      col = mix(col, vec3(1.0, 0.97, 0.86), smoothstep(0.99945, 0.99965, s) * step(-0.06, sunDir.y));
+      // chand (toto tuku alo, jemon aajker tithi)
+      vec3 mx = normalize(cross(moonDir, vec3(0.0, 0.0, 1.0))), my = cross(mx, moonDir);
+      vec2 m = vec2(dot(d, mx), dot(d, my)) / 0.035;
+      float r = dot(m, m);
+      if (r < 1.0 && dot(d, moonDir) > 0.0 && moonDir.y > -0.06) {
+        vec3 n = vec3(m, sqrt(1.0 - r));
+        float a = phase * 6.2831853;
+        float lit = smoothstep(-0.05, 0.15, dot(n, vec3(sin(a), 0.0, -cos(a))));
+        vec3 face = vec3(0.92, 0.93, 0.88) * (0.72 + 0.38 * fbm(m * 2.7 + 3.0));
+        col = mix(col, mix(col + 0.03, face, lit), smoothstep(1.0, 0.9, r) * mix(1.0, 0.75, day));
+      }
+      col += vec3(0.5, 0.6, 0.8) * pow(max(dot(d, moonDir), 0.0), 300.0) * 0.25 * (1.0 - day) * step(0.0, moonDir.y);
+      // megh: dhire bhese jay
+      if (d.y > 0.01) {
+        vec2 uv = d.xz / (d.y + 0.18) * 1.4 + vec2(time * 0.012, time * 0.004);
+        float cloud = smoothstep(0.46, 0.78, fbm(uv + fbm(uv * 0.6))) * smoothstep(0.01, 0.2, d.y);
+        vec3 tint = mix(vec3(0.12, 0.15, 0.24), vec3(1.0), day);
+        tint = mix(tint, vec3(1.0, 0.6, 0.42), dusk * 0.8);
+        col = mix(col, tint, cloud * 0.85);
+      }
+      gl_FragColor = vec4(col, 1.0);
+    }`,
+}));
+dome.frustumCulled = false;
+dome.renderOrder = 1; // shob jinisher por, faka jaygay
+dome.userData.no = true;
+world.add(dome);
+
+// diner belay pakhi, rate jonaki
+const birds = Array.from({ length: 7 }, (_, i) => {
+  const bird = new THREE.Group(), mat = new THREE.MeshBasicMaterial({ color: '#2a2a30', side: THREE.DoubleSide });
+  for (const side of [-1, 1]) {
+    const geo = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0.12, side * 0.55, 0, -0.08, 0, 0, -0.12], 3));
+    const wing = new THREE.Mesh(geo, mat);
+    wing.userData.no = true;
+    bird.add(wing);
+  }
+  bird.userData = { r: 14 + i * 3.5, h: 15 + (i % 3) * 2.5, a: i * 0.9, cx: i < 4 ? 20 : -15, cz: i < 4 ? 20 : -10 };
+  world.add(bird);
+  return bird;
+});
+const flyHome = Array.from({ length: 140 }, (_, i) => {
+  const [cx, cz, r] = i < 90 ? [LAKE.x, LAKE.z, LAKE.r + 4] : [-45, -45, 30];
+  const a = Math.random() * 6.28, d = (i < 90 ? 0.75 + Math.random() * 0.35 : Math.sqrt(Math.random())) * r;
+  return [cx + Math.cos(a) * d, 0.4 + Math.random() * 1.8, cz + Math.sin(a) * d];
+});
+const flyGeo = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(flyHome.flat(), 3));
+const flies = new THREE.Points(flyGeo, new THREE.PointsMaterial({ color: '#d8ff7a', size: 0.12, transparent: true, depthWrite: false }));
+flies.frustumCulled = false;
+world.add(flies);
+function liveSky(dt) {
+  const t = (skyUniforms.time.value += dt);
+  const daytime = skyUniforms.day.value > 0.5;
+  for (const b of birds) {
+    b.visible = daytime;
+    if (!daytime) continue;
+    const u = b.userData, a = (u.a += (dt * 4) / u.r);
+    b.position.set(u.cx + Math.cos(a) * u.r, u.h + Math.sin(a * 3) * 0.6, u.cz + Math.sin(a) * u.r);
+    b.rotation.y = -a;
+    const flap = Math.sin(t * 7 + u.r) * 0.6;
+    b.children[0].rotation.z = -flap;
+    b.children[1].rotation.z = flap;
+  }
+  flies.visible = !daytime;
+  if (flies.visible) {
+    const p = flyGeo.attributes.position;
+    flyHome.forEach(([x, y, z], i) => p.setXYZ(i, x + Math.sin(t * 0.7 + i) * 0.6, y + Math.sin(t * 1.3 + i * 2) * 0.3, z + Math.cos(t * 0.5 + i) * 0.6));
+    p.needsUpdate = true;
+    flies.material.opacity = 0.65 + 0.35 * Math.sin(t * 2.5);
+  }
+}
+
 let night = null, clockTick = 0;
+const lightDir = new THREE.Vector3(-0.4, 0.8, 0.3);
+const ramp = (a, b, v) => THREE.MathUtils.smoothstep(v, a, b);
+const blend = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
 function dayNight(dt) {
   if (night) { // shobcheye kacher lamp asol alo dey
     let best = lamps[0];
     for (const l of lamps) if (l.distanceToSquared(player.position) < best.distanceToSquared(player.position)) best = l;
     nearLamp.position.copy(best);
   }
+  liveSky(dt);
   if ((clockTick -= dt) > 0) return;
-  clockTick = 20;
-  const d = new Date(), h = d.getHours() + d.getMinutes() / 60, now = h >= 17.5 || h < 6.3; // phone er somoy
+  clockTick = 5;
+  const { sun: s, moon, phase } = astro(new Date());
+  const day = ramp(-0.12, 0.2, s.y), dusk = ramp(-0.16, 0, s.y) * (1 - ramp(0.04, 0.35, s.y));
+  const top = blend([0.03, 0.05, 0.13], [0.32, 0.56, 0.86], day);
+  const horizon = blend(blend([0.08, 0.11, 0.21], [0.77, 0.86, 0.93], day), [0.96, 0.6, 0.38], dusk * 0.75);
+  skyUniforms.sunDir.value.copy(s);
+  skyUniforms.moonDir.value.copy(moon);
+  skyUniforms.phase.value = phase;
+  skyUniforms.day.value = day;
+  skyUniforms.dusk.value = dusk;
+  skyUniforms.top.value.fromArray(top);
+  skyUniforms.horizon.value.fromArray(horizon);
+  world.fog.color.setRGB(...horizon, THREE.SRGBColorSpace);
+  // alo: dine surjo, rate chand (chand na thakle halka nil)
+  const up = s.y > 0;
+  const full = (1 - Math.cos(phase * 2 * Math.PI)) / 2, moonlight = ramp(0, 0.25, moon.y) * full;
+  lightDir.copy(up ? s : moon.y > 0.05 ? moon : new THREE.Vector3(-0.4, 0.8, 0.3));
+  lightDir.y = Math.max(lightDir.y, 0.28); // chhaya beshi lomba na hoy
+  lightDir.normalize();
+  sun.intensity = up ? 0.3 + 2.1 * ramp(0, 0.35, s.y) : 0.3 + 0.35 * moonlight;
+  sun.color.set(up ? '#ffb56b' : '#9db4ff');
+  if (up) sun.color.lerp(new THREE.Color('#ffffff'), ramp(0.05, 0.45, s.y));
+  hemi.intensity = 0.75 + 0.75 * day;
+  for (const m of shiny) m.envMapIntensity = 0.15 + 0.85 * day;
+  const now = s.y < 0.03; // surjo dubu dubu holei lamp jole
   if (now === night) return;
   night = now;
   for (const g of glows) g.visible = night;
   bulbMat.color.set(night ? '#fff0c4' : '#dfe3e6');
   nearLamp.intensity = night ? 40 : 0;
-  world.background.set(night ? '#101a33' : '#bfd9ee');
-  world.fog.color.set(night ? '#101a33' : '#d6dfe2');
-  sun.intensity = night ? 0.45 : 2.4;
-  sun.color.set(night ? '#9db4ff' : '#ffffff');
-  hemi.intensity = night ? 0.55 : 1.5;
-  for (const m of shiny) m.envMapIntensity = night ? 0.15 : 1;
+}
+
+// phone aste hole chobi ektu halka kore, abar bhalo hole ager moto
+const sharp = Math.min(devicePixelRatio, 1.5);
+let quality = sharp, frames = 0, spent = 0;
+function keepSmooth(raw) {
+  if (raw > 0.5) return; // tab theke baire gele
+  frames++;
+  if ((spent += raw) < 4) return;
+  const fps = frames / spent;
+  frames = spent = 0;
+  const next = fps < 26 ? Math.max(1, quality - 0.25) : fps > 52 ? Math.min(sharp, quality + 0.25) : quality;
+  if (next !== quality) renderer.setPixelRatio((quality = next));
 }
 
 // ---- Gari ----
@@ -1916,7 +2074,7 @@ function safely(name, step) {
   try { step(); }
   catch (e) { console.error(name, e); dispatchEvent(new ErrorEvent('error', { message: name + ': ' + e.message })); }
 }
-const open = new Set([ground, water, shore, ball3d, board, ...ripples, ...swings.map((s) => s.pivot)]);
+const open = new Set([ground, water, shore, ball3d, board, dome, ...birds, ...ripples, ...swings.map((s) => s.pivot)]);
 const fixed = [...world.children]; // ekhon porjonto shob sthir jinish
 safely('solid', () => { for (const o of fixed) if (!open.has(o) && !o.userData.lamp) solidify(o); });
 
@@ -2133,7 +2291,7 @@ const clock = new THREE.Clock();
 function ground3(p) { p.position.y = (p.userData.act ? p.position.y : 0) + deckY(p.position.x, p.position.z); }
 let vx = 0, vz = 0;
 renderer.setAnimationLoop(() => {
-  const dt = Math.min(clock.getDelta(), 0.1);
+  const raw = clock.getDelta(), dt = Math.min(raw, 0.1);
   if (!playing) {
     camera.position.set(Math.sin(clock.elapsedTime * 0.3) * 0.6, 2.2, Math.max(8.5, 3 + 9 / camera.aspect)); // portrait e pichhe jao
     camera.lookAt(0, 2, 0);
@@ -2173,7 +2331,8 @@ renderer.setAnimationLoop(() => {
   const px = player.position.x, py = deckY(px, player.position.z) + 2.6, pz = player.position.z;
   camera.position.set(px - lx * dist, Math.max(0.5, py - ly * dist), pz - lz * dist);
   camera.lookAt(camera.position.x + lx * 10, camera.position.y + ly * 10, camera.position.z + lz * 10);
-  sun.position.set(player.position.x - 12, 22, player.position.z + 9);
+  keepSmooth(raw);
+  sun.position.copy(player.position).addScaledVector(lightDir, 30);
   sun.target.position.set(player.position.x, 0, player.position.z);
   liveWorld(dt);
   markShadows(dt);
