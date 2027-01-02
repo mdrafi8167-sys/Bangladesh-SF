@@ -1,7 +1,7 @@
 // Nijer character: chobi theke mukh, chul, dari, rong, poshak. Game e-o eta-i banay.
 import * as THREE from 'three';
 
-export const HAIR = { none: 'Taak', short: 'Chhoto', side: 'Side part', curly: 'Kokra', long: 'Lomba', bun: 'Khopa', photo: 'Chobir chul' };
+export const HAIR = { none: 'Taak', short: 'Chhoto', side: 'Side part', curly: 'Kokra', long: 'Lomba', bun: 'Khopa' };
 // chobir char dik: front, nak daan dike, nak baam dike, pechon
 export const VIEWS = { face: 'Samne', faceR: 'Pash: nak daan dike', faceL: 'Pash: nak baam dike', faceB: 'Pechon' };
 export const BEARD = { none: 'Nai', stubble: 'Halka', mustache: 'Gof', goatee: 'Goatee', full: 'Full' };
@@ -27,18 +27,19 @@ const add = (parent, geo, material, x = 0, y = 0, z = 0) => {
 const lathe = (points, seg = 20) => new THREE.LatheGeometry(points.map(([y, r]) => new THREE.Vector2(r, y)).reverse(), seg);
 
 const R = 0.185;
+const PW = 288, PH = 360; // save kora chobir map
 function headPoint(v, c) { // ek maper golok theke mathar akar
   const { x, y, z } = v;
-  let px = x * 0.86 * c.faceW, pz = z * 0.98;
+  let px = x * 0.88 * c.faceW, pz = z * 0.98;
   if (y < 0) {
     const d = Math.pow(-y, 1.6);
-    px *= 1 - d * (0.42 - 0.28 * (c.jaw - 0.8) / 0.4); // chowal
+    px *= 1 - d * (0.32 - 0.24 * (c.jaw - 0.8) / 0.4); // chowal
     if (z > 0) pz += d * z * 0.08;
   }
   const bump = (cx, cy, sx, sy) => (z > 0 ? Math.exp(-(((x - cx) / sx) ** 2) - ((y - cy) / sy) ** 2) : 0);
   pz += 0.17 * c.nose * bump(0, -0.2, 0.1, 0.13) + 0.06 * c.nose * bump(0, 0, 0.07, 0.2);
   pz -= 0.05 * (bump(-0.36, 0.08, 0.15, 0.1) + bump(0.36, 0.08, 0.15, 0.1));
-  return v.set(px, y * 1.16, pz).multiplyScalar(R);
+  return v.set(px, y * 1.09, pz).multiplyScalar(R);
 }
 // keep(x,y,z) false hole vertex matha'r bhetore dhuke jay
 function shell(c, out, keep, wave = 0) {
@@ -101,44 +102,23 @@ const loadImage = (src) => new Promise((ok) => {
   img.src = src;
 });
 
-// char chobi theke puro mathar ek ta texture (golok er chari dik)
-function bake(c, shots) {
-  const W = 768, H = 384, cv = document.createElement('canvas');
+const sm = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
+const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+const hex = (c) => '#' + c.map((v) => Math.round(v).toString(16).padStart(2, '0')).join('');
+const grain = (x, y, z) => Math.sin(x * 61 + Math.sin(y * 37) * 3) * Math.sin(y * 53 + z * 29) * Math.sin(z * 71 + x * 17); // chuler dana
+// chul kothay shuru: samne kopal, pashe kan er upor, pechone ghar
+const hairline = (x, z) => 0.18 + sm(0.1, 0.65, z) * (0.46 - 0.4 * x * x) - sm(0.05, 0.6, -z) * 0.62;
+
+// golok er chari dik er texture; paint(nx, ny, nz) -> [r, g, b, a]
+function around(W, H, paint) {
+  const cv = document.createElement('canvas');
   cv.width = W; cv.height = H;
   const g = cv.getContext('2d'), out = g.createImageData(W, H);
-  const pixels = (img, front) => {
-    if (!img) return null;
-    const t = document.createElement('canvas');
-    t.width = 192; t.height = 240;
-    const x = t.getContext('2d');
-    x.drawImage(img, 0, 0, 192, 240);
-    if (front && c.eye !== 'photo') for (const e of [61, 131]) { x.globalAlpha = 0.45; x.fillStyle = c.eye; x.beginPath(); x.arc(e, 110, 5.5, 0, 7); x.fill(); }
-    return x.getImageData(0, 0, 192, 240).data;
-  };
-  const front = pixels(shots.face, true), right = pixels(shots.faceR), left = pixels(shots.faceL), back = pixels(shots.faceB);
-  const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
-  const skin = rgb(c.skin), hair = rgb(c.hairColor), sum = [0, 0, 0];
-  let total = 0;
-  const take = (data, u, ny, w) => {
-    if (!data || w < 0.002) return;
-    const px = Math.min(191, Math.max(0, Math.round(u * 191))), py = Math.min(239, Math.max(0, Math.round((0.5 - ny * 0.5) * 239)));
-    const i = (py * 192 + px) * 4;
-    for (let k = 0; k < 3; k++) sum[k] += data[i + k] * w;
-    total += w;
-  };
   for (let j = 0; j < H; j++) {
     const theta = (j / (H - 1)) * Math.PI, ny = Math.cos(theta), ring = Math.sin(theta);
     for (let i = 0; i < W; i++) {
-      const phi = (i / W) * Math.PI * 2 - Math.PI / 2, nx = -Math.cos(phi) * ring, nz = Math.sin(phi) * ring;
-      sum[0] = sum[1] = sum[2] = total = 0;
-      take(front, 0.5 + nx * 0.5, ny, Math.max(0, nz) ** 5);
-      take(back, 0.5 - nx * 0.5, ny, Math.max(0, -nz) ** 5);
-      take(right, 0.5 + nz * 0.5, ny, Math.max(0, -nx) ** 5);
-      take(left, 0.5 - nz * 0.5, ny, Math.max(0, nx) ** 5);
-      const base = ny > (nz > 0.35 ? 0.66 - 0.5 * nx * nx : nz > -0.2 ? 0.16 : -0.42) ? hair : skin; // chul er dag er upore chul // chobi nai emon jayga
-      const mix = Math.min(1, total * 4), o = (j * W + i) * 4;
-      for (let k = 0; k < 3; k++) out.data[o + k] = base[k] * (1 - mix) + (total ? (sum[k] / total) * mix : 0);
-      out.data[o + 3] = 255;
+      const phi = (i / W) * Math.PI * 2 - Math.PI / 2;
+      out.data.set(paint(-Math.cos(phi) * ring, ny, Math.sin(phi) * ring), (j * W + i) * 4);
     }
   }
   g.putImageData(out, 0, 0);
@@ -146,54 +126,127 @@ function bake(c, shots) {
   map.colorSpace = THREE.SRGBColorSpace;
   return map;
 }
+// chobi gulo: pixel pora, ar pash/pechoner alo samner sathe milano
+function readShots(c, shots) {
+  const data = {}, skin = rgb(c.skin);
+  for (const key of Object.keys(VIEWS)) {
+    if (!shots[key]) continue;
+    const t = document.createElement('canvas');
+    t.width = PW; t.height = PH;
+    const x = t.getContext('2d');
+    x.drawImage(shots[key], 0, 0, PW, PH);
+    x.scale(PW / 192, PH / 240);
+    if (key === 'face' && c.eye !== 'photo') for (const e of [61, 131]) { x.globalAlpha = 0.45; x.fillStyle = c.eye; x.beginPath(); x.arc(e, 110, 5.5, 0, 7); x.fill(); }
+    const d = x.getImageData(0, 0, PW, PH).data, gain = [1, 1, 1];
+    if (key === 'faceR' || key === 'faceL') { // gal er rong samner moto
+      const m = x.getImageData(120, 210, 48, 42).data, sum = [0, 0, 0];
+      for (let i = 0; i < m.length; i += 4) for (let k = 0; k < 3; k++) sum[k] += m[i + k] / (m.length / 4);
+      for (let k = 0; k < 3; k++) gain[k] = Math.min(1.25, Math.max(0.8, skin[k] / Math.max(1, sum[k])));
+    }
+    data[key] = { d, gain };
+  }
+  return data;
+}
+// u: chobir 0..1 (baam theke), dim er bhetore thaklei nibo (bahirer background bad)
+function sample(shot, u, ny) {
+  const v = 0.5 - ny * 0.5, r = Math.hypot((u - 0.5) / 0.45, (v - 0.5) / 0.47);
+  const mask = 1 - sm(0.78, 0.95, r);
+  if (!shot || mask <= 0) return null;
+  const i = (Math.min(PH - 1, Math.max(0, Math.round(v * (PH - 1)))) * PW + Math.min(PW - 1, Math.max(0, Math.round(u * (PW - 1))))) * 4;
+  return { color: [0, 1, 2].map((k) => Math.min(255, shot.d[i + k] * shot.gain[k])), mask };
+}
+const mix = (out, hit, w) => { if (hit) for (let k = 0; k < 3; k++) out[k] += (hit.color[k] - out[k]) * w * hit.mask; };
+
+// mukh o gayer chamra
+function skinMap(c, data) {
+  const skin = rgb(c.skin), hair = rgb(c.hairColor);
+  return around(1024, 512, (x, y, z) => {
+    const out = skin.slice(), bald = c.hair === 'none', under = bald ? 0 : sm(-0.03, 0.05, y - hairline(x, z));
+    const side = x < 0 ? sample(data.faceR, 0.5 + z * 0.5, y) : sample(data.faceL, 0.5 - z * 0.5, y);
+    mix(out, side, sm(0.55, 0.85, Math.abs(x)));
+    mix(out, sample(data.faceB, 0.5 - x * 0.5, y), sm(0.35, 0.75, -z));
+    // samner chobi shudhu mukh er dim e, jate background na lage
+    const front = sample(data.face, 0.5 + x * 0.5, y);
+    if (front) {
+      const oval = Math.hypot(x / 0.8, (y + 0.1) / 0.76);
+      mix(out, front, sm(0.1, 0.6, z) * (1 - sm(0.68, 1.08, oval)));
+    }
+    for (let k = 0; k < 3; k++) out[k] += (hair[k] - out[k]) * under;
+    return [...out, 255];
+  });
+}
+// chul: nijer rong e dana, pash/pechoner chobi thakle oi khan theke
+function hairMap(c, data) {
+  const hair = rgb(c.hairColor);
+  return around(768, 384, (x, y, z) => {
+    const shade = 1 + grain(x, y, z) * 0.45, out = hair.map((v) => Math.min(255, v * shade + 6 * Math.max(0, shade - 1)));
+    const high = 1 - sm(0.6, 0.85, y); // mathar chandi te chobi na
+    const side = x < 0 ? sample(data.faceR, 0.5 + z * 0.5, y) : sample(data.faceL, 0.5 - z * 0.5, y);
+    mix(out, side, sm(0.65, 0.9, Math.abs(x)) * (1 - sm(0.1, 0.45, z)) * high);
+    mix(out, sample(data.faceB, 0.5 - x * 0.5, y), sm(0.4, 0.75, -z) * high);
+    return [...out, y + grain(z, x, y) * 0.025 > hairline(x, z) ? 255 : 0];
+  });
+}
+function beardMap(c) {
+  const hair = rgb(c.hairColor);
+  return around(768, 384, (x, y, z) => {
+    const ax = Math.abs(x), front = sm(0.45, 0.62, z);
+    const mouth = (1 - sm(0.24, 0.3, ax)) * (1 - sm(0.08, 0.12, Math.abs(y + 0.5))) * front;
+    const gof = front * (1 - sm(0.28, 0.36, ax)) * (1 - sm(0.035, 0.06, Math.abs(y + 0.36)));
+    const jaw = sm(-0.12, 0.05, z) * sm(-0.03, 0.04, (c.beard === 'full' ? -0.36 : -0.4) - (c.beard === 'full' ? 0.18 : 0.12) * (1 - ax) - y) * (1 - mouth);
+    const chin = sm(0.2, 0.35, z) * (1 - sm(0.26, 0.34, ax)) * sm(-0.03, 0.03, -0.62 - y);
+    const a = { mustache: gof, goatee: Math.max(gof, chin), stubble: Math.max(gof, jaw), full: Math.max(gof, jaw) }[c.beard];
+    const shade = 1 + grain(x * 1.7, y * 1.7, z * 1.7) * 0.5;
+    return [...hair.map((v) => Math.min(255, v * shade)), a * (c.beard === 'stubble' ? 105 + grain(z, y, x) * 90 : 255)];
+  });
+}
 
 function buildHead(c, shots) {
   const head = new THREE.Group();
   const skin = lambert(c.skin), hair = lambert(c.hairColor, { roughness: 0.65 });
-  const real = Object.values(shots).some(Boolean), wrap = real ? lambert('#ffffff', { map: bake(c, shots) }) : null;
-  add(head, shell(c, () => 1, () => true), wrap || skin);
-  // mukh (chobi na thakle aka)
-  if (!real) {
-  const cap = new THREE.SphereGeometry(1, 56, 56, Math.PI / 2 - 1.3, 2.6, 0.35, 2.55);
-  const pos = cap.attributes.position, uv = cap.attributes.uv, v = new THREE.Vector3();
-  for (let i = 0; i < pos.count; i++) {
-    v.fromBufferAttribute(pos, i);
-    uv.setXY(i, 0.5 + v.x * 0.5, 0.5 + v.y * 0.5);
-    headPoint(v, c).multiplyScalar(1.006);
-    pos.setXYZ(i, v.x, v.y, v.z);
+  const data = readShots(c, shots), real = Object.keys(data).length > 0;
+  add(head, shell(c, () => 1, () => true), lambert('#ffffff', { map: skinMap(c, data) }));
+  // chobi na thakle chokh-mukh aka
+  if (!data.face) {
+    const cap = new THREE.SphereGeometry(1, 56, 56, Math.PI / 2 - 1.3, 2.6, 0.35, 2.55);
+    const pos = cap.attributes.position, uv = cap.attributes.uv, v = new THREE.Vector3();
+    for (let i = 0; i < pos.count; i++) {
+      v.fromBufferAttribute(pos, i);
+      uv.setXY(i, 0.5 + v.x * 0.5, 0.5 + v.y * 0.5);
+      headPoint(v, c).multiplyScalar(1.006);
+      pos.setXYZ(i, v.x, v.y, v.z);
+    }
+    cap.computeVertexNormals();
+    const map = new THREE.CanvasTexture(faceCanvas(c, null));
+    map.colorSpace = THREE.SRGBColorSpace;
+    add(head, cap, lambert('#ffffff', { map, transparent: true, depthWrite: false }));
   }
-  cap.computeVertexNormals();
-  const map = new THREE.CanvasTexture(faceCanvas(c, null));
-  map.colorSpace = THREE.SRGBColorSpace;
-  add(head, cap, lambert('#ffffff', { map, transparent: true, depthWrite: false }));
+  // kan
+  for (const s of [-1, 1]) {
+    const ear = add(head, new THREE.TorusGeometry(0.024, 0.009, 8, 20), skin, s * (R * 0.88 * c.faceW + 0.002), -0.005, -0.012);
+    ear.rotation.y = s * 1.35;
+    ear.scale.set(0.8, 1.3, 1);
+    add(head, new THREE.SphereGeometry(0.022, 10, 10), skin, s * R * 0.87 * c.faceW, -0.008, -0.012).scale.set(0.35, 1.2, 0.8);
   }
-  for (const s of [-1, 1]) add(head, new THREE.SphereGeometry(0.04, 10, 10), skin, s * R * 0.86 * c.faceW, 0, -0.01).scale.set(0.45, 1, 0.75);
   // chul
-  if (c.hair !== 'none') {
-    const line = (x, y, z) => y > (z > 0.35 ? 0.66 - 0.5 * x * x : z > -0.2 ? 0.16 : -0.42);
-    const thick = { short: () => 1.06, side: (x, y) => 1.07 + Math.max(0, y) * (x > -0.35 ? 0.09 : 0.02), curly: (x, y) => 1.12 + Math.max(0, y) * 0.06, long: () => 1.1, bun: () => 1.06, photo: (x, y) => 1.05 + Math.max(0, y) * 0.04 }[c.hair];
-    add(head, shell(c, thick, line, c.hair === 'curly' ? 0.09 : 0), c.hair === 'photo' && wrap ? wrap : hair);
-    if (c.hair === 'long') {
+  const style = c.hair === 'photo' ? 'short' : c.hair;
+  if (style !== 'none') {
+    const thick = { short: (x, y) => 1.035 + Math.max(0, y) * 0.05, side: (x, y) => 1.04 + Math.max(0, y) * (x > -0.35 ? 0.11 : 0.03), curly: (x, y) => 1.1 + Math.max(0, y) * 0.06, long: () => 1.09, bun: () => 1.04 }[style];
+    const map = hairMap(c, data);
+    add(head, shell(c, thick, () => true, style === 'curly' ? 0.09 : 0), lambert('#ffffff', { map, alphaTest: 0.5, roughness: 0.7 }));
+    if (style === 'long') {
       const back = add(head, new THREE.CylinderGeometry(0.17 * c.faceW, 0.21, 0.46, 24, 1, true, Math.PI / 2, Math.PI), lambert(c.hairColor, { side: THREE.DoubleSide }), 0, -0.19, -0.015);
       back.scale.z = 0.95;
     }
-    if (c.hair === 'bun') add(head, new THREE.SphereGeometry(0.095, 20, 16), hair, 0, 0.09, -0.2);
+    if (style === 'bun') add(head, new THREE.SphereGeometry(0.095, 20, 16), hair, 0, 0.09, -0.2);
   }
   // dari
   if (c.beard !== 'none') {
-    const mouth = (x, y) => Math.abs(x) < 0.27 && y > -0.62 && y < -0.38;
-    const gof = (x, y, z) => z > 0.55 && Math.abs(x) < 0.33 && y <= -0.31 && y > -0.42;
-    const area = {
-      stubble: (x, y, z) => gof(x, y, z) || (z > -0.05 && y < -0.38 - 0.1 * (1 - Math.abs(x)) && !mouth(x, y)),
-      full: (x, y, z) => gof(x, y, z) || (z > -0.05 && y < -0.36 - 0.18 * (1 - Math.abs(x)) && !mouth(x, y)),
-      mustache: gof,
-      goatee: (x, y, z) => gof(x, y, z) || (z > 0.25 && Math.abs(x) < 0.3 && y < -0.62),
-    }[c.beard];
-    const soft = c.beard === 'stubble';
-    add(head, shell(c, () => (soft ? 1.012 : c.beard === 'full' ? 1.07 : 1.04), area), lambert(c.hairColor, soft ? { transparent: true, opacity: 0.38, depthWrite: false } : {}));
+    const grow = c.beard === 'full' ? 1.045 : c.beard === 'stubble' ? 1.012 : 1.028;
+    add(head, shell(c, () => grow, () => true), lambert('#ffffff', { map: beardMap(c), transparent: true, depthWrite: false }));
   }
   // kotha bolar mukh
-  const mouth = add(head, new THREE.SphereGeometry(1, 12, 8), new THREE.MeshBasicMaterial({ color: '#2a0d0d' }), 0, -0.48 * 1.16 * R, R * 0.93);
+  const mouth = add(head, new THREE.SphereGeometry(1, 12, 8), new THREE.MeshBasicMaterial({ color: '#2a0d0d' }), 0, -0.48 * 1.09 * R, R * (real ? 0.9 : 0.93));
   mouth.scale.set(0.035, 0.012, 0.012);
   mouth.visible = false;
   return { head, mouth };
@@ -201,7 +254,7 @@ function buildHead(c, shots) {
 
 // asol 3D manusher body (opurbo.glb): tar matha sorie nijer matha boshai
 async function buildReal(p, c, shots, realBody) {
-  if (!(await realBody(p))) return null;
+  if (!(await realBody(p, c.sex))) return null;
   const rig = p.userData.rig, body = rig.body;
   let outfit = null, headBone = null, neckBone = null;
   body.traverse((o) => {
@@ -209,8 +262,24 @@ async function buildReal(p, c, shots, realBody) {
     if (o.isBone && /^Neck_/.test(o.name)) neckBone ||= o;
     if (!o.isMesh) return;
     const name = o.material.name;
-    if (/AvatarHead|Eye|Cornea|Teeth|haircut/i.test(name)) o.visible = false;
+    if (/AvatarHead/i.test(name)) { // matha bad, kintu ghar ar buk er chamra thakbe
+      const geo = o.geometry.clone(), at = geo.attributes.position, ix = geo.index.array, keep = [];
+      for (let i = 0; i < ix.length; i += 3) if ([0, 1, 2].every((k) => at.getY(ix[i + k]) < 1.548 && !(at.getZ(ix[i + k]) > 0.08 && at.getY(ix[i + k]) > 1.52))) keep.push(ix[i], ix[i + 1], ix[i + 2]);
+      geo.setIndex(keep);
+      const nr = geo.attributes.normal, inner = at.clone(); // collar fure jate na beroy
+      for (let i = 0; i < at.count; i++) inner.setXYZ(i, at.getX(i) - nr.getX(i) * 0.004, at.getY(i), at.getZ(i) - nr.getZ(i) * 0.004);
+      geo.setAttribute('position', inner);
+      o.geometry = geo;
+      o.material = lambert(c.skin, { side: THREE.DoubleSide });
+      o.userData.mine = true;
+    } else if (/Eye|Cornea|Teeth|haircut/i.test(name)) o.visible = false;
     else if (name === 'outfit') outfit = o;
+    else if (/^body_(face|hair|eyes)$/.test(name)) o.visible = false; // meye body (nila.glb)
+    else if (/^body_(top|pants|hands|shoes)$/.test(name)) {
+      const part = name.slice(5), color = { top: c.topColor, pants: c.pants, hands: c.skin, shoes: '#1c1c20' }[part];
+      o.material = lambert(color, { normalMap: o.material.normalMap, side: THREE.DoubleSide });
+      o.userData.mine = true;
+    }
     else if (name === 'AvatarBody') {
       o.material = lambert(c.skin, { normalMap: o.material.normalMap });
       o.userData.mine = true;
@@ -231,10 +300,10 @@ async function buildReal(p, c, shots, realBody) {
     outfit.userData.mine = true;
   }
   const S = 2.1 / 1.82; // model er mitar -> game er map
-  const neck = add(body, new THREE.CylinderGeometry(0.05 * S, 0.062 * S, 0.17 * S, 20), lambert(c.skin), 0, 1.5 * S, 0.005);
+  const neck = add(body, new THREE.CylinderGeometry(0.04 * S, 0.044 * S, 0.09 * S, 20), lambert(c.skin), 0, 1.565 * S, 0.008);
   const { head, mouth } = buildHead(c, shots);
-  head.scale.setScalar(0.82);
-  head.position.set(0, 1.66 * S, 0.025);
+  head.scale.setScalar(0.7);
+  head.position.set(0, 1.7 * S, 0.03);
   body.add(head);
   body.scale.set(1 + (c.build - 1) * 0.6, c.height, 1 + (c.build - 1) * 0.6);
   p.updateWorldMatrix(true, true);
@@ -253,7 +322,7 @@ function addTalk(rig, mouth) {
 export async function buildCustom(p, cfg, realBody) {
   const c = { ...DEFAULT, ...cfg }, shots = {};
   for (const key of Object.keys(VIEWS)) shots[key] = await loadImage(c[key]);
-  if (c.sex === 'male' && realBody && (await buildReal(p, c, shots, realBody))) return p;
+  if (realBody && (await buildReal(p, c, shots, realBody))) return p;
   const female = c.sex === 'female', w = c.build;
   const skin = lambert(c.skin), top = lambert(c.topColor), pants = lambert(c.pants), shoe = lambert('#2b2b30');
   const body = new THREE.Group(), tall = new THREE.Group();
@@ -338,20 +407,33 @@ const el = (tag, props = {}, ...kids) => {
   return e;
 };
 
-function skinFrom(canvas) { // gal o kopal er gor rong
-  const g = canvas.getContext('2d');
-  const sum = [0, 0, 0];
-  let n = 0;
-  for (const [x, y] of [[58, 142], [122, 142], [84, 68]]) {
-    const d = g.getImageData(x, y, 14, 12).data;
-    for (let i = 0; i < d.length; i += 4) { sum[0] += d[i]; sum[1] += d[i + 1]; sum[2] += d[i + 2]; n++; }
-  }
-  return '#' + sum.map((v) => Math.round(v / n).toString(16).padStart(2, '0')).join('');
+function skinFrom(canvas) { // mukher majher gor rong (khub gaaro/ujjol pixel bad)
+  const d = canvas.getContext('2d').getImageData(84, 120, 120, 165).data, px = [];
+  for (let i = 0; i < d.length; i += 4) px.push([d[i], d[i + 1], d[i + 2]]);
+  px.sort((a, b) => a[0] + a[1] + a[2] - b[0] - b[1] - b[2]);
+  const mid = px.slice(px.length * 0.45, px.length * 0.75);
+  return hex([0, 1, 2].map((k) => mid.reduce((t, p) => t + p[k], 0) / mid.length));
+}
+
+// chuler rong: majh borabor upore'r gaaro pixel gulo
+function hairFrom(canvas, key) {
+  const d = canvas.getContext('2d').getImageData(99, key === 'faceB' ? 75 : 24, 90, key === 'faceB' ? 90 : 66).data, px = [];
+  for (let i = 0; i < d.length; i += 4) px.push([d[i], d[i + 1], d[i + 2]]);
+  px.sort((a, b) => a[0] + a[1] + a[2] - b[0] - b[1] - b[2]);
+  const dark = px.slice(px.length * 0.1, px.length * 0.4);
+  return hex([0, 1, 2].map((k) => dark.reduce((t, p) => t + p[k], 0) / dark.length));
+}
+
+function jpeg(canvas) { // server er seemar moddhe
+  let q = 0.86, data = canvas.toDataURL('image/jpeg', q);
+  while (data.length > 58000 && q > 0.3) data = canvas.toDataURL('image/jpeg', (q -= 0.12));
+  return data;
 }
 
 // locomote = game er hata/dour function; save(cfg) server e pathay
 export function openCreator({ saved, locomote, save, close, realBody }) {
   const c = { ...DEFAULT, ...saved };
+  if (c.hair === 'photo') c.hair = 'short';
   const style = el('style', { textContent: CSS });
   const canvas = el('canvas'), side = el('div', { className: 'side' }), bar = el('div', { className: 'moves' });
   const root = el('div', { id: 'creator' }, el('div', { className: 'view' }, canvas, bar), side);
@@ -408,9 +490,10 @@ export function openCreator({ saved, locomote, save, close, realBody }) {
   const zoom = el('input', { type: 'range', min: 1, max: 4, step: 0.01, value: 1 });
   const shots = {}; // dik -> { img, px, py, zoom }
   let view4 = 'face', drag = null, timer = 0;
-  const face = el('canvas', { width: 192, height: 240 });
+  const face = el('canvas', { width: PW, height: PH });
   const paintFace = (key) => { // oi dik er chobi 'face' canvas e
     const g = face.getContext('2d'), { img, px, py, zoom: z } = shots[key];
+    g.setTransform(PW / 192, 0, 0, PH / 240, 0, 0); // hisab 192x240 er, aka boro kore
     g.fillStyle = c.skin;
     g.fillRect(0, 0, 192, 240);
     const k = Math.max(192 / img.width, 240 / img.height) * z;
@@ -419,7 +502,7 @@ export function openCreator({ saved, locomote, save, close, realBody }) {
   function paint(apply) {
     const g = crop.getContext('2d'), shot = shots[view4];
     g.clearRect(0, 0, 192, 240);
-    if (shot) { paintFace(view4); g.drawImage(face, 0, 0); }
+    if (shot) { paintFace(view4); g.drawImage(face, 0, 0, 192, 240); }
     g.strokeStyle = '#ffd166'; g.lineWidth = 2;
     g.beginPath(); g.ellipse(96, 122, 88, 116, 0, 0, 7); g.stroke();
     g.setLineDash([5, 5]);
@@ -430,7 +513,7 @@ export function openCreator({ saved, locomote, save, close, realBody }) {
     if (side) { g.beginPath(); g.moveTo(96 + side * 78, 136); g.lineTo(96 + side * 95, 148); g.lineTo(96 + side * 78, 158); g.stroke(); } // nak
     if (!apply || !shot) return;
     clearTimeout(timer);
-    timer = setTimeout(() => { c[view4] = face.toDataURL('image/jpeg', 0.82); rebuild(); }, 150);
+    timer = setTimeout(() => { c[view4] = jpeg(face); rebuild(); }, 150);
   }
   crop.onpointerdown = (e) => { drag = [e.clientX, e.clientY]; crop.setPointerCapture(e.pointerId); };
   crop.onpointermove = (e) => {
@@ -459,14 +542,10 @@ export function openCreator({ saved, locomote, save, close, realBody }) {
       shots[key] = { img, px: 0, py: 0, zoom: 1.4 };
       paintFace(key);
       if (key === 'face') { c.eye = 'photo'; c.skin = skinFrom(face); }
-      else c.hair = 'photo'; // pash/pechon er chobi dile chul o chobi theke
-      if (key === 'faceB') { // chul er rong pechon er chobi theke
-        const d = face.getContext('2d').getImageData(80, 60, 32, 32).data, sum = [0, 0, 0];
-        for (let i = 0; i < d.length; i += 4) for (let k = 0; k < 3; k++) sum[k] += d[i + k];
-        c.hairColor = '#' + sum.map((v) => Math.round(v / (d.length / 4)).toString(16).padStart(2, '0')).join('');
-      }
+      if (key === 'face' || key === 'faceB') { const col = hairFrom(face, key); if (col) c.hairColor = col; }
+      if (c.hair === 'none') c.hair = 'short';
       paintFace(key);
-      c[key] = face.toDataURL('image/jpeg', 0.82);
+      c[key] = jpeg(face);
       show(key); draw(); rebuild();
     };
     img.onerror = () => alert('Ei chobi khola gelo na, onno chobi dao');
@@ -477,7 +556,7 @@ export function openCreator({ saved, locomote, save, close, realBody }) {
   const drop = (key) => {
     delete shots[key];
     c[key] = '';
-    if (!Object.keys(VIEWS).some((k) => c[k])) { if (c.hair === 'photo') c.hair = 'short'; c.eye = '#3b2314'; }
+    if (!Object.keys(VIEWS).some((k) => c[k])) { c.eye = '#3b2314'; }
     show(key); draw(); rebuild();
   };
 

@@ -376,7 +376,7 @@ async function addCharacter(holder, file, wear) {
     return holder;
   } catch (e) { console.error(file, e); return null; }
 }
-const realBody = (holder) => addCharacter(holder, 'opurbo.glb');
+const realBody = (holder, sex) => addCharacter(holder, sex === 'female' ? 'nila.glb' : 'opurbo.glb');
 const looks = {}; // 'custom-<id>-<v>' -> banano chorittrer data
 function character(type, outfit) {
   const p = new THREE.Group();
@@ -385,7 +385,7 @@ function character(type, outfit) {
     p.userData.ready = looks[type].then((cfg) => buildCustom(p, cfg, realBody)).catch((e) => { delete looks[type]; console.error('look', e); return null; });
     return p;
   }
-  if (type === 'opurbo' || type === 'scarlet') { // haar wala 3D chorittro
+  if (type === 'opurbo' || type === 'scarlet' || type === 'nila') { // haar wala 3D chorittro
     p.userData.ready = addCharacter(p, type + '.glb', outfit);
     return p;
   }
@@ -851,12 +851,13 @@ const panels = {
     return rows;
   },
   Collection: () => me.owned.map((i) => row(i + ' outfit', me.outfit === i ? 'Pora ache' : 'Tomar')),
-  Characters: () => [...[['male', 'Male'], ['female', 'Female'], ['opurbo', 'Opurbo'], ['scarlet', 'Scarlet']].map(([id, n]) =>
+  Characters: () => [...[['male', 'Male'], ['female', 'Female'], ['opurbo', 'Opurbo'], ['scarlet', 'Scarlet'], ['nila', 'Nila']].map(([id, n]) =>
     row(n, me.char === id ? 'Selected' : 'Select', me.char === id ? null : () => act('/api/char', { char: id }))),
     row('Nijer Character', me.char.startsWith('custom-') ? 'Bodlao' : 'Banao', customize),
     ...(me.hasLook && !me.char.startsWith('custom-') ? [row('Age banano ta', 'Select', () => act('/api/char', { char: 'custom' }))] : []),
     line('Opurbo model: Md tahin khan (Sketchfab), CC BY 4.0 (nijer character er body te-o)'),
     line('Scarlet model: agra_aoe (Sketchfab), CC BY 4.0, rig added'),
+    line('Nila model: Yulius Krisna (Sketchfab), CC BY 4.0, rig added'),
     line('Maple tree: atrodler, Lavender: PropShop, Flowers: tojamerlin (Sketchfab), CC BY 4.0')],
   Shop: () => Object.keys(PRICE).filter((i) => PRICE[i]).map((i) =>
     me.owned.includes(i) ? row(i + ' outfit', 'Kena') : row(i + ' outfit', '৳ ' + PRICE[i], () => act('/api/buy', { item: i }))),

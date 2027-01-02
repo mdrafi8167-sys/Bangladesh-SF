@@ -14,6 +14,7 @@ Web Service. Build: npm install, Start: npm start
 ## Models (CC BY 4.0)
 - Opurbo: Md tahin khan (Sketchfab) (body also used, recoloured, for custom male characters)
 - Scarlet: agra_aoe (Sketchfab), https://sketchfab.com/3d-models/scarlet-stylized-anime-girl-3d-character-58749ac0e661480282cf64a982914a11 (rig added)
+- Nila: "Stylized Lowpoly Female" by Yulius Krisna, https://sketchfab.com/3d-models/stylized-lowpoly-female-c43faccd52f042bd855bb0d0c65c4234 (T-pose and rig added)
 - Maple tree: atrodler, https://sketchfab.com/3d-models/maple-tree-4b27adcf92f644bdabf8ecc6c5bef399 (reduced, leaf transparency added)
 - Flower: PropShop™, https://sketchfab.com/3d-models/flower-8285d71edcaf47ac9b54b5619704f8db
 - colored flower: tojamerlin, https://sketchfab.com/3d-models/colored-flower-6b3020fed29c4976bc44ed1b7cb7e960
