@@ -291,6 +291,34 @@ const sockets = new Map(); // id -> ws
 
 // ---------- Duo: Unlinked -> Pending -> Active_Duo -> Cooldown_Unlink ----------
 const invites = new Map(); // jake invite kora hoyeche -> {from, until}
+// Hug / Kiss: onno jon Accept na korle kichui hoy na
+const asks = new Map(); // jake chawa hoyeche -> {from, kind, until}
+const near = (a, b) => a && b && !a.pose && !b.pose && Math.hypot(a.x - b.x, a.z - b.z) <= 6;
+function pairAsk(from, to, kind) {
+  if (from === to || !near(players.get(from), players.get(to))) return note(from, 'Aro kache jao');
+  const old = asks.get(to);
+  if (old && old.until > Date.now()) return note(from, 'Oi player er ekta request pending ache');
+  asks.set(to, { from, kind, until: Date.now() + 15000 });
+  sendTo(to, { t: 'pair_ask', from, kind, name: players.get(from).name });
+  note(from, 'Request gelo');
+}
+function pairReply(id, from, ok) {
+  const ask = asks.get(id);
+  if (!ask || ask.from !== from || ask.until < Date.now()) return;
+  asks.delete(id);
+  if (!ok) return note(from, 'Na bolse');
+  const a = players.get(from), b = players.get(id);
+  if (!near(a, b)) return note(from, 'Dure chole gecho'), note(id, 'Dure chole gecho');
+  let dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz);
+  if (d < 0.01) { dx = 0; dz = 1; d = 1; }
+  // mota (code e banano) chorittro hole ektu dure, na hole ekjon arek joner bhitor dhuke jay
+  const depth = (p) => (['male', 'female'].includes(p.char) ? [0.43, 0.43] : [0.28, 0.22])[ask.kind === 'hug' ? 0 : 1];
+  const half = (depth(a) + depth(b)) / 2, mx = (a.x + b.x) / 2, mz = (a.z + b.z) / 2;
+  const pa = { x: mx - (dx / d) * half, z: mz - (dz / d) * half }, pb = { x: mx + (dx / d) * half, z: mz + (dz / d) * half };
+  Object.assign(a, pa);
+  Object.assign(b, pb);
+  broadcast({ t: 'pair', kind: ask.kind, a: from, b: id, pa, pb });
+}
 const INVITE_MS = 30000, COOLDOWN_MS = 60000;
 let duoQueue = Promise.resolve(); // ek shathe duita accept jeno na hoy
 const queue = (job) => (duoQueue = duoQueue.then(job).catch((e) => console.error(e.message)));
@@ -467,6 +495,8 @@ wss.on('connection', async (ws, req) => {
         broadcast({ t: 'move', id, ...p }, ws);
       });
     }
+    else if (m.t === 'pair_req' && ['hug', 'kiss'].includes(m.kind)) pairAsk(id, String(m.to), m.kind);
+    else if (m.t === 'pair_reply') pairReply(id, String(m.from), m.ok === true);
     else if (m.t === 'duo_invite') queue(() => duoInvite(id, String(m.to)));
     else if (m.t === 'duo_reply') queue(() => duoReply(id, String(m.from), m.ok === true));
     else if (m.t === 'duo_unlink') queue(() => duoUnlink(id));
@@ -478,6 +508,7 @@ wss.on('connection', async (ws, req) => {
     players.delete(id);
     sockets.delete(id);
     invites.delete(id);
+    asks.delete(id);
     broadcast({ t: 'leave', id });
   });
 });
