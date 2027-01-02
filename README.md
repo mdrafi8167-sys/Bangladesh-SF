@@ -18,3 +18,5 @@ Web Service. Build: npm install, Start: npm start
 - Maple tree: atrodler, https://sketchfab.com/3d-models/maple-tree-4b27adcf92f644bdabf8ecc6c5bef399 (reduced, leaf transparency added)
 - Flower: PropShop™, https://sketchfab.com/3d-models/flower-8285d71edcaf47ac9b54b5619704f8db
 - colored flower: tojamerlin, https://sketchfab.com/3d-models/colored-flower-6b3020fed29c4976bc44ed1b7cb7e960
+
+Motion capture: mocap.cs.cmu.edu (database created with funding from NSF EIA-0196217); BVH conversion by cgspeed (Bruce Hahne), via github.com/una-dinosauria/cmu-mocap.

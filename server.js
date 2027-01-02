@@ -255,6 +255,7 @@ const files = {
   '/sitlaugh.json': ['sitlaugh.json', 'application/json'],
   '/creator.js': ['creator.js', 'text/javascript; charset=utf-8'],
   '/dismiss.json': ['dismiss.json', 'application/json'],
+  '/mocap.json': ['mocap.json', 'application/json'],
   '/flower-card.png': ['flower-card.png', 'image/png'],
 };
 function reply(res, code, obj) {
@@ -452,7 +453,7 @@ wss.on('connection', async (ws, req) => {
       const v = vehicles.find((x) => x.driver === id);
       if (v) { v.x = p.x; v.z = p.z; v.r = p.r; }
       broadcast({ t: 'move', id, ...p }, ws);
-    } else if (m.t === 'emote' && ['smile', 'laugh', 'wink', 'wave', 'cheer', 'dance', 'jump', 'dismiss'].includes(m.e)) {
+    } else if (m.t === 'emote' && ['smile', 'laugh', 'wink', 'wave', 'cheer', 'dance', 'jump', 'dismiss', 'macarena', 'shrug', 'bow', 'stretch', 'fight'].includes(m.e)) {
       broadcast({ t: 'emote', id, e: m.e }, ws);
     } else if (m.t === 'chat' && [0, 1, 2, 3, 4].includes(m.i)) {
       broadcast({ t: 'chat', id, i: m.i }, ws); // shudhu ready message, tai spam/gali nai

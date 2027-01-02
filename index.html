@@ -79,7 +79,8 @@ button{font:inherit;font-weight:700;border:0;border-radius:12px;min-height:44px;
 #game button#duo{right:8px;bottom:112px;width:52px;height:52px;border-radius:50%;font-size:9px}
 #game #duo svg{fill:#fff;width:22px;height:22px}
 #emotes{position:fixed;left:50%;bottom:10px;transform:translateX(-50%);display:flex;gap:2px;background:rgba(50,55,60,.62);border-radius:30px;padding:3px 8px}
-#emotes button{background:none;width:38px;height:42px;min-height:0;padding:0}
+#emotes{max-width:min(460px,56vw);overflow-x:auto}
+#emotes button{background:none;flex:0 0 38px;width:38px;height:42px;min-height:0;padding:0;font-size:22px;line-height:1}
 #stick{position:fixed;left:22px;bottom:14px;width:120px;height:120px;border-radius:50%;background:rgba(50,55,60,.3);border:2px solid rgba(255,255,255,.6);pointer-events:none}
 #stick span{position:absolute;font-size:10px;left:55px;top:4px}#stick span:nth-child(2){top:auto;bottom:4px}
 #stick span:nth-child(3){left:6px;top:53px}#stick span:nth-child(4){left:auto;right:6px;top:53px}
@@ -114,7 +115,7 @@ button{font:inherit;font-weight:700;border:0;border-radius:12px;min-height:44px;
 <button id="fbbtn" hidden>Facebook diye login</button>
 <div id="err" role="alert"></div>
 </div>
-<div id="game" hidden><div class="box" id="status">Loading...</div><button id="back">Home</button><div class="box" id="pair"></div><button class="ic" id="mic" data-mode="off" aria-label="Mic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM6 11a6 6 0 0 0 12 0M12 17v4M9 21h6"/></svg><small id="miclabel">Off</small></button><button class="ic" id="friendBtn" aria-label="Friends"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20a6.5 6.5 0 0 1 13 0M19 7v6M16 10h6"/></svg></button><button id="act" hidden></button><button id="hello" class="ic" aria-label="Hello"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 13V6a1.500 1.500 0 0 1 3 0v5V4.500a1.500 1.500 0 0 1 3 0V11V6a1.500 1.500 0 0 1 3 0v8c0 4-2 7-6 7-3 0-4-2-7-7 0-2 2-2 4 1z"/></svg></button><div class="box" id="hud"><div id="hudav"></div><div><b id="hudname"></b><i class="bar g"></i><i class="bar c"></i><span class="lv">Lv. <span id="hudlv">1</span></span></div></div><button class="ic" id="bag" aria-label="Bag"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9a6 6 0 0 1 12 0v11H6zM9 4V3h6v1M9 13h6v4H9z"/></svg></button><button class="ic" id="gear" aria-label="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></svg></button><button class="ic" id="help" aria-label="Help"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 9a3 3 0 1 1 4.500 2.600c-1 .600-1.500 1.200-1.500 2.400M12 18v.100"/></svg></button><button class="ic" id="chat" aria-label="Chat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h13v9H9l-4 3v-3H3zM19 9h2v9h-2v3l-4-3h-5"/></svg></button><button class="ic" id="jump" aria-label="Jump"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 5a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM6 9l5-2 4 3 4 0M11 7l-1 7 6 2-1 6M10 14l-5 3"/></svg></button><button class="ic" id="run" aria-label="Run"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM8 9l5-2 3 4 4 1M13 7l-3 7 5 3 0 5M10 14l-3 4-4 0M2 8h4M2 12h3"/></svg></button><div id="emotes"><button class="em" id="e-smile" aria-label="Smile"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM8 14c2 3 6 3 8 0M9 9v1M15 9v1"/></svg></button><button class="em" id="e-laugh" aria-label="Laugh"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM7.5 13h9c-1 5-8 5-9 0zM8 9l2 1M16 9l-2 1"/></svg></button><button class="em" id="e-wink" aria-label="Wink"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM8 14c2 3 6 3 8 0M9 9v1M14 9.500h2"/></svg></button><button class="em" id="e-wave" aria-label="Wave"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 13V6a1.500 1.500 0 0 1 3 0v5V4.500a1.500 1.500 0 0 1 3 0V11V6a1.500 1.500 0 0 1 3 0v8c0 4-2 7-6 7-3 0-4-2-7-7 0-2 2-2 4 1z"/></svg></button><button class="em" id="e-dismiss" aria-label="Dismiss"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 15c3-6 8-8 13-6M14 5l4 4-5 3M5 20h8"/></svg></button><button class="em" id="e-cheer" aria-label="Cheer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM6 5l3 5h6l3-5M10 10v11M14 10v11"/></svg></button><button class="em" id="e-dance" aria-label="Dance"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 6a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM5 9l5 0 3 1 2 4 4 0M10 10l1 6-4 5M11 16l4 2v4"/></svg></button></div><div id="stick" aria-hidden="true"><span>▲</span><span>▼</span><span>◀</span><span>▶</span><i id="knob"></i></div><div class="box" id="gpanel" hidden></div><div id="north" aria-hidden="true">N</div><button id="duo" aria-label="Duo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7-4.4-9-8.6C1.600 8 3.800 5 7 5c2 0 3.800 1.200 5 3 1.200-1.800 3-3 5-3 3.200 0 5.400 3 4 6.400-2 4.200-9 8.600-9 8.600z"/></svg>Duo</button><div class="box" id="duopanel" hidden></div><div class="box" id="invite" hidden></div><div class="box" id="toast" hidden></div><canvas id="map" width="448" height="448" aria-label="DU map, boro korte chapo"></canvas></div>
+<div id="game" hidden><div class="box" id="status">Loading...</div><button id="back">Home</button><div class="box" id="pair"></div><button class="ic" id="mic" data-mode="off" aria-label="Mic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM6 11a6 6 0 0 0 12 0M12 17v4M9 21h6"/></svg><small id="miclabel">Off</small></button><button class="ic" id="friendBtn" aria-label="Friends"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20a6.5 6.5 0 0 1 13 0M19 7v6M16 10h6"/></svg></button><button id="act" hidden></button><button id="hello" class="ic" aria-label="Hello"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 13V6a1.500 1.500 0 0 1 3 0v5V4.500a1.500 1.500 0 0 1 3 0V11V6a1.500 1.500 0 0 1 3 0v8c0 4-2 7-6 7-3 0-4-2-7-7 0-2 2-2 4 1z"/></svg></button><div class="box" id="hud"><div id="hudav"></div><div><b id="hudname"></b><i class="bar g"></i><i class="bar c"></i><span class="lv">Lv. <span id="hudlv">1</span></span></div></div><button class="ic" id="bag" aria-label="Bag"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9a6 6 0 0 1 12 0v11H6zM9 4V3h6v1M9 13h6v4H9z"/></svg></button><button class="ic" id="gear" aria-label="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></svg></button><button class="ic" id="help" aria-label="Help"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 9a3 3 0 1 1 4.500 2.600c-1 .600-1.500 1.200-1.500 2.400M12 18v.100"/></svg></button><button class="ic" id="chat" aria-label="Chat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h13v9H9l-4 3v-3H3zM19 9h2v9h-2v3l-4-3h-5"/></svg></button><button class="ic" id="jump" aria-label="Jump"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 5a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM6 9l5-2 4 3 4 0M11 7l-1 7 6 2-1 6M10 14l-5 3"/></svg></button><button class="ic" id="run" aria-label="Run"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM8 9l5-2 3 4 4 1M13 7l-3 7 5 3 0 5M10 14l-3 4-4 0M2 8h4M2 12h3"/></svg></button><div id="emotes"><button class="em" id="e-smile" aria-label="Smile"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM8 14c2 3 6 3 8 0M9 9v1M15 9v1"/></svg></button><button class="em" id="e-laugh" aria-label="Laugh"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM7.5 13h9c-1 5-8 5-9 0zM8 9l2 1M16 9l-2 1"/></svg></button><button class="em" id="e-wink" aria-label="Wink"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM8 14c2 3 6 3 8 0M9 9v1M14 9.500h2"/></svg></button><button class="em" id="e-wave" aria-label="Wave"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 13V6a1.500 1.500 0 0 1 3 0v5V4.500a1.500 1.500 0 0 1 3 0V11V6a1.500 1.500 0 0 1 3 0v8c0 4-2 7-6 7-3 0-4-2-7-7 0-2 2-2 4 1z"/></svg></button><button class="em" id="e-dismiss" aria-label="Dismiss"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 15c3-6 8-8 13-6M14 5l4 4-5 3M5 20h8"/></svg></button><button class="em" id="e-cheer" aria-label="Cheer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM6 5l3 5h6l3-5M10 10v11M14 10v11"/></svg></button><button class="em" id="e-dance" aria-label="Dance"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 6a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM5 9l5 0 3 1 2 4 4 0M10 10l1 6-4 5M11 16l4 2v4"/></svg></button><button class="em" id="e-macarena" aria-label="Macarena">🕺</button><button class="em" id="e-shrug" aria-label="Shrug">🤷</button><button class="em" id="e-bow" aria-label="Bow">🙇</button><button class="em" id="e-stretch" aria-label="Stretch">🥱</button><button class="em" id="e-fight" aria-label="Punch and kick">🥊</button></div><div id="stick" aria-hidden="true"><span>▲</span><span>▼</span><span>◀</span><span>▶</span><i id="knob"></i></div><div class="box" id="gpanel" hidden></div><div id="north" aria-hidden="true">N</div><button id="duo" aria-label="Duo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7-4.4-9-8.6C1.600 8 3.800 5 7 5c2 0 3.800 1.200 5 3 1.200-1.800 3-3 5-3 3.200 0 5.400 3 4 6.400-2 4.200-9 8.600-9 8.600z"/></svg>Duo</button><div class="box" id="duopanel" hidden></div><div class="box" id="invite" hidden></div><div class="box" id="toast" hidden></div><canvas id="map" width="448" height="448" aria-label="DU map, boro korte chapo"></canvas></div>
 <script>
 // kono error hole screen e lekha dekhabe
 (() => {
@@ -540,6 +541,9 @@ function bendDress(model, body, sit) {
 let laugh = null, dismiss = null, clip = null;
 fetch('/sitlaugh.json').then((r) => r.json()).then((j) => { laugh = j; }).catch((e) => console.error('sitlaugh', e));
 fetch('/dismiss.json').then((r) => r.json()).then((j) => { dismiss = j; }).catch((e) => console.error('dismiss', e));
+// CMU motion capture (mocap.cs.cmu.edu) theke emote
+let mocap = {};
+fetch('/mocap.json').then((r) => r.json()).then((j) => { mocap = j; }).catch((e) => console.error('mocap', e));
 const Q = () => new THREE.Quaternion();
 const qa = Q(), qb = Q(), qBody = Q(), qTorso = Q(), vA = new THREE.Vector3(), vB = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
 const sideways = { 1: Q().setFromAxisAngle(new THREE.Vector3(0, 0, 1), Math.PI / 2), [-1]: Q().setFromAxisAngle(new THREE.Vector3(0, 0, 1), -Math.PI / 2) };
@@ -559,12 +563,12 @@ function endLaugh(rig) {
 }
 function sitLaugh(p, rig, pose, dt) {
   const mo = p.userData.mo;
-  const no = mo?.name === 'dismiss'; // dismiss: shudhu uporer shorir, darano obosthateo
-  clip = no ? dismiss : laugh;
+  clip = !mo?.name ? laugh : mo.name === 'dismiss' ? dismiss : mocap[mo.name];
+  const no = mo?.name === 'dismiss' || !!clip?.upper; // shudhu uporer shorir, bose thakleo chole
   if (!mo || !clip) return;
   mo.t += dt;
   const length = (clip.frames.length - 1) / clip.fps;
-  if (mo.t >= length || (pose && pose !== 'sit' && pose !== 'swing') || (!pose && !no)) { p.userData.mo = null; endLaugh(rig); return; }
+  if (mo.t >= length || (pose && pose !== 'sit' && pose !== 'swing') || (!pose && !mo.name) || (pose && mo.name && !no)) { p.userData.mo = null; endLaugh(rig); return; }
   const t = mo.t, w = Math.min(1, t / 0.4, (length - t) / 0.4); // dhire shuru, dhire shesh
   if (rig.mo) { // glb haar (Opurbo)
     rig.body.getWorldQuaternion(qBody);
@@ -574,6 +578,7 @@ function sitLaugh(p, rig, pose, dt) {
       m.o.parent.getWorldQuaternion(qa).premultiply(qTorso.copy(qBody).invert()).invert();
       m.o.quaternion.slerp(want.premultiply(qa), w);
     }
+    if (clip.y) rig.body.position.y += clip.y[Math.min(Math.floor(t * clip.fps), clip.y.length - 1)] * 0.92 * w; // hatu bhanjle komor name
     return;
   }
   // code e banano chorittro: puro shorir komor theke jhoke
@@ -666,7 +671,7 @@ function locomote(p, speed, dt) {
   rig.body.rotation.z = sin * move * 0.025;
   rig.body.position.y = Math.abs(cos) * move * (0.05 + 0.07 * run) + Math.sin(t * 2) * 0.008 * (1 - move); // nishash
   if (p.userData.mo) {
-    if (p.userData.mo.name === 'dismiss' && speed < 0.1) sitLaugh(p, rig, null, dt);
+    if (p.userData.mo.name && speed < 0.1) sitLaugh(p, rig, null, dt);
     else { p.userData.mo = null; endLaugh(rig); } // hata shuru ba uthe gele bondho
   }
 }
@@ -2003,7 +2008,7 @@ function onDuo(m) {
 }
 
 // ---------- HUD: emote, chat, bag, settings ----------
-const FACES = { smile: '😊', laugh: '😄', wink: '😉', wave: '👋 Hello!', cheer: '🙌', dance: '💃', dismiss: '🙄' };
+const FACES = { smile: '😊', laugh: '😄', wink: '😉', wave: '👋 Hello!', cheer: '🙌', dance: '💃', dismiss: '🙄', macarena: '🕺', shrug: '🤷', bow: '🙇', stretch: '🥱', fight: '🥊' };
 const CHAT = ['Hi!', 'Cholo TSC te', 'Ektu darao', 'Dhonnobad', 'Bye'];
 let running = false;
 function bubble(p, text) {
@@ -2017,9 +2022,10 @@ function bubble(p, text) {
 }
 function playEmote(p, e) {
   if (FACES[e]) bubble(p, FACES[e]);
-  if (['jump', 'dance', 'cheer'].includes(e)) p.userData.act = { e, t: 0 };
+  if (['jump', 'cheer'].includes(e)) p.userData.act = { e, t: 0 };
   if (e === 'laugh' && ['sit', 'swing'].includes(p.userData.pose)) p.userData.mo = { t: 0 }; // bose hashi
-  if (e === 'dismiss') p.userData.mo = { t: 0, name: 'dismiss' };
+  const name = e === 'dance' ? 'twist' : e;
+  if (e === 'dismiss' || mocap[name]) { if (p.userData.mo) endLaugh(p.userData.rig); p.userData.mo = { t: 0, name }; }
 }
 function doEmote(e) {
   if (e === 'jump' && player.userData.act) return;
@@ -2032,7 +2038,6 @@ function animate(p, dt) {
   a.t += dt;
   const end = a.e === 'jump' ? 0.6 : 2.4;
   p.position.y = a.e === 'jump' ? Math.sin(Math.PI * Math.min(a.t / end, 1)) * 1.2 : Math.abs(Math.sin(a.t * 8)) * 0.3;
-  if (a.e === 'dance') p.rotation.y += dt * 7;
   if (a.t >= end) { p.position.y = 0; p.userData.act = null; }
 }
 function gameWindow(title, rows) {
