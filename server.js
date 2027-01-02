@@ -224,6 +224,8 @@ const routes = {
 const files = {
   '/': ['index.html', 'text/html; charset=utf-8'],
   '/sitlaugh.json': ['sitlaugh.json', 'application/json'],
+  '/dismiss.json': ['dismiss.json', 'application/json'],
+  '/flower-card.png': ['flower-card.png', 'image/png'],
 };
 function reply(res, code, obj) {
   res.writeHead(code, { 'Content-Type': 'application/json' });
@@ -420,7 +422,7 @@ wss.on('connection', async (ws, req) => {
       const v = vehicles.find((x) => x.driver === id);
       if (v) { v.x = p.x; v.z = p.z; v.r = p.r; }
       broadcast({ t: 'move', id, ...p }, ws);
-    } else if (m.t === 'emote' && ['smile', 'laugh', 'wink', 'wave', 'cheer', 'dance', 'jump'].includes(m.e)) {
+    } else if (m.t === 'emote' && ['smile', 'laugh', 'wink', 'wave', 'cheer', 'dance', 'jump', 'dismiss'].includes(m.e)) {
       broadcast({ t: 'emote', id, e: m.e }, ws);
     } else if (m.t === 'chat' && [0, 1, 2, 3, 4].includes(m.i)) {
       broadcast({ t: 'chat', id, i: m.i }, ws); // shudhu ready message, tai spam/gali nai
